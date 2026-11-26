@@ -1,0 +1,202 @@
+// Pure state transitions for learner progress. No I/O – easy to unit test.
+import type { Attempt, CouponId, Medal, Progress } from '../types';
+import {
+  MAX_EQUIPPED,
+  MILESTONE_MEDALS,
+  couponCredits,
+  getCoupon,
+  skillMedal,
+} from './catalog';
+
+/** Persisted shape: the shared Progress plus bookkeeping fields. */
+export interface ProgressRecord extends Progress {
+  lastActiveDay: string | null; // YYYY-MM-DD (UTC)
+  duelWins: number;
+  duelWinStreak: number;
+}
+
+export function emptyProgress(userId: string): ProgressRecord {
+  return {
+    userId,
+    completedSkills: [],
+    medals: [],
+    coupons: [],
+    avatar: { base: 'valko', equippedMedalIds: [] },
+    streakDays: 0,
+    lastActiveDay: null,
+    duelWins: 0,
+    duelWinStreak: 0,
+  };
+}
+
+/** Fill any missing fields (old rows / partial JSON). */
+export function normalize(
+  userId: string,
+  raw: Partial<ProgressRecord> | null | undefined,
+): ProgressRecord {
+  const base = emptyProgress(userId);
+  if (!raw) return base;
+  return {
+    ...base,
+    ...raw,
+    userId,
+    avatar: {
+      base: 'valko',
+      equippedMedalIds: raw.avatar?.equippedMedalIds ?? [],
+    },
+  };
+}
+
+export function toPublic(record: ProgressRecord): Progress {
+  const { lastActiveDay: _l, duelWins: _w, duelWinStreak: _s, ...rest } =
+    record;
+  return rest;
+}
+
+export function dayKey(date = new Date()): string {
+  return date.toISOString().slice(0, 10);
+}
+
+function previousDay(day: string): string {
+  const d = new Date(`${day}T00:00:00.000Z`);
+  d.setUTCDate(d.getUTCDate() - 1);
+  return dayKey(d);
+}
+
+/** Streak = consecutive UTC days with at least one completed skill. */
+export function touchStreak(
+  record: ProgressRecord,
+  now = new Date(),
+): ProgressRecord {
+  const today = dayKey(now);
+  if (record.lastActiveDay === today) return record;
+  const streakDays =
+    record.lastActiveDay === previousDay(today) ? record.streakDays + 1 : 1;
+  return { ...record, streakDays, lastActiveDay: today };
+}
+
+/** Streak shown to the user: drops to 0 if they skipped a whole day. */
+export function liveStreak(record: ProgressRecord, now = new Date()): number {
+  if (!record.lastActiveDay) return 0;
+  const today = dayKey(now);
+  if (
+    record.lastActiveDay === today ||
+    record.lastActiveDay === previousDay(today)
+  ) {
+    return record.streakDays;
+  }
+  return 0;
+}
+
+function addMedals(
+  record: ProgressRecord,
+  medals: Medal[],
+): { record: ProgressRecord; added: Medal[] } {
+  const owned = new Set(record.medals.map((m) => m.id));
+  const added = medals.filter((m) => !owned.has(m.id));
+  if (added.length === 0) return { record, added };
+  return { record: { ...record, medals: [...record.medals, ...added] }, added };
+}
+
+export interface CompleteSkillInput {
+  skillSlug: string;
+  attempts: Attempt[];
+  title?: string;
+  emoji?: string;
+}
+
+export function completeSkill(
+  record: ProgressRecord,
+  input: CompleteSkillInput,
+  now = new Date(),
+): { record: ProgressRecord; newMedals: Medal[] } {
+  let next = touchStreak(record, now);
+  if (!next.completedSkills.includes(input.skillSlug)) {
+    next = {
+      ...next,
+      completedSkills: [...next.completedSkills, input.skillSlug],
+    };
+  }
+
+  const candidates: Medal[] = [
+    skillMedal(input.skillSlug, input.title, input.emoji),
+  ];
+  const n = next.completedSkills.length;
+  if (n >= 1) candidates.push(MILESTONE_MEDALS.firstDive);
+  if (n >= 3) candidates.push(MILESTONE_MEDALS.threeSkills);
+  if (n >= 10) candidates.push(MILESTONE_MEDALS.tenSkills);
+  if (next.streakDays >= 3) candidates.push(MILESTONE_MEDALS.streak3);
+  if (next.streakDays >= 7) candidates.push(MILESTONE_MEDALS.streak7);
+
+  const { record: withMedals, added } = addMedals(next, candidates);
+  return { record: withMedals, newMedals: added };
+}
+
+export class RewardError extends Error {
+  constructor(
+    message: string,
+    public status = 400,
+  ) {
+    super(message);
+  }
+}
+
+export function redeemCoupon(
+  record: ProgressRecord,
+  couponId: CouponId,
+  now = new Date(),
+): ProgressRecord {
+  const coupon = getCoupon(couponId);
+  if (!coupon) throw new RewardError('Unknown coupon', 404);
+  const { available } = couponCredits(record);
+  if (available < coupon.costSkills) {
+    throw new RewardError(
+      `You need ${coupon.costSkills - available} more completed skill(s) for this coupon.`,
+      409,
+    );
+  }
+  return {
+    ...record,
+    coupons: [
+      ...record.coupons,
+      { id: couponId, redeemedAt: now.toISOString() },
+    ],
+  };
+}
+
+export function equipMedals(
+  record: ProgressRecord,
+  medalIds: string[],
+): ProgressRecord {
+  const owned = new Set(record.medals.map((m) => m.id));
+  const unique = Array.from(new Set(medalIds));
+  if (unique.some((id) => !owned.has(id))) {
+    throw new RewardError("You can only equip medals you've earned.", 403);
+  }
+  if (unique.length > MAX_EQUIPPED) {
+    throw new RewardError(`Valko only has ${MAX_EQUIPPED} medal slots.`);
+  }
+  return {
+    ...record,
+    avatar: { base: 'valko', equippedMedalIds: unique },
+  };
+}
+
+/** Called by the duel engine when a match ends. */
+export function recordDuelResult(
+  record: ProgressRecord,
+  won: boolean,
+): { record: ProgressRecord; newMedals: Medal[] } {
+  const next: ProgressRecord = won
+    ? {
+        ...record,
+        duelWins: record.duelWins + 1,
+        duelWinStreak: record.duelWinStreak + 1,
+      }
+    : { ...record, duelWinStreak: 0 };
+  const candidates: Medal[] = [];
+  if (next.duelWins >= 1) candidates.push(MILESTONE_MEDALS.firstDuelWin);
+  if (next.duelWinStreak >= 3) candidates.push(MILESTONE_MEDALS.duelStreak3);
+  const { record: withMedals, added } = addMedals(next, candidates);
+  return { record: withMedals, newMedals: added };
+}

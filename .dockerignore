@@ -1,0 +1,24 @@
+# Keep the Docker build context small and secret-free.
+node_modules
+.next
+.git
+.github
+.vscode
+.vercel
+.turbo
+.data
+coverage
+test-results
+playwright-report
+blob-report
+playwright
+tests
+docs
+*.log
+*.tsbuildinfo
+.env
+.env.*
+!.env.example
+Dockerfile
+.dockerignore
+README.md

@@ -1,0 +1,763 @@
+/* Deep Dive design system — scoped under .dd-root so the chat app is untouched. */
+
+.dd-root {
+  --dd-text: #eaf8ff;
+  --dd-muted: #a6cfdf;
+  --dd-faint: rgba(166, 207, 223, 0.6);
+  --dd-coral: #ff7a59;
+  --dd-orange: #ffa94d;
+  --dd-sun: #ffd166;
+  --dd-teal: #2ed3c6;
+  --dd-aqua: #7fe7f5;
+  --dd-deep: #04223a;
+  --dd-abyss: #020f20;
+  --dd-danger: #ff5d73;
+  --dd-glass-bg: rgba(5, 34, 58, 0.46);
+  --dd-glass-deep-bg: rgba(3, 22, 40, 0.78);
+  --dd-glass-border: rgba(150, 225, 250, 0.2);
+  --dd-radius: 28px;
+  --dd-font-display: var(--font-dd-display), var(--font-geist), system-ui,
+    sans-serif;
+
+  position: relative;
+  min-height: 100dvh;
+  color: var(--dd-text);
+  background: var(--dd-abyss);
+  font-family: var(--font-geist), system-ui, sans-serif;
+  isolation: isolate;
+  overflow-x: hidden;
+}
+
+.dd-root ::selection {
+  background: rgba(255, 122, 89, 0.45);
+  color: #fff;
+}
+
+.dd-root :focus-visible {
+  outline: 3px solid var(--dd-sun);
+  outline-offset: 3px;
+  border-radius: 12px;
+}
+
+.dd-display {
+  font-family: var(--dd-font-display);
+  letter-spacing: -0.01em;
+}
+
+/* ---------- Ocean ---------------------------------------------------------- */
+
+.dd-ocean-fallback {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  background: linear-gradient(
+    180deg,
+    #3fb8d0 0%,
+    #1a87a8 12%,
+    #0b4d75 42%,
+    #062a4b 75%,
+    #020f20 100%
+  );
+}
+
+.dd-pixelated {
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
+}
+
+.dd-diver {
+  left: max(8px, 1.5vw);
+  bottom: max(8px, 2.5vh);
+  width: clamp(64px, 7.5vw, 124px);
+  aspect-ratio: 170 / 307;
+  filter: drop-shadow(0 10px 18px rgba(0, 10, 25, 0.55))
+    saturate(0.92) brightness(0.95);
+}
+
+/* Phones: no side gutter, so Valko swims in front of the panel, tucked into
+   the bottom-right corner (the shell reserves room for him at the end). */
+@media (max-width: 640px) {
+  .dd-diver {
+    left: auto;
+    right: 6px;
+    bottom: 6px;
+    width: 52px;
+    z-index: 20;
+  }
+}
+
+.dd-diver-bubbles {
+  position: absolute;
+  left: 69%;
+  top: 33%;
+  width: 0;
+  height: 0;
+}
+
+.dd-diver-bubbles i {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: var(--s);
+  height: var(--s);
+  border-radius: 50%;
+  border: 1.5px solid rgba(220, 250, 255, 0.85);
+  background: radial-gradient(
+    circle at 30% 30%,
+    rgba(255, 255, 255, 0.9) 0 18%,
+    rgba(170, 230, 255, 0.15) 20%
+  );
+  opacity: 0;
+  animation: dd-diver-bubble var(--d) ease-in infinite;
+  animation-delay: calc(var(--i) * 0.45s);
+}
+
+@keyframes dd-diver-bubble {
+  0% {
+    transform: translate(-50%, 0) scale(0.4);
+    opacity: 0;
+  }
+  10% {
+    opacity: 1;
+  }
+  50% {
+    transform: translate(calc(-50% + var(--x)), -90px) scale(0.9);
+  }
+  100% {
+    transform: translate(calc(-50% - var(--x) * 0.5), -200px) scale(1.15);
+    opacity: 0;
+  }
+}
+
+/* ---------- Shell ------------------------------------------------------------ */
+
+.dd-shell {
+  position: relative;
+  z-index: 10;
+  display: flex;
+  min-height: 100dvh;
+  flex-direction: column;
+  padding: 12px 12px 112px;
+}
+
+@media (min-width: 640px) {
+  .dd-shell {
+    padding: 18px 24px 40px;
+  }
+}
+
+.dd-topbar {
+  margin: 0 auto 14px;
+  display: flex;
+  width: 100%;
+  max-width: 68rem;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 8px 10px 8px 14px;
+  border-radius: 999px;
+  background: rgba(3, 26, 46, 0.45);
+  border: 1px solid var(--dd-glass-border);
+  backdrop-filter: blur(12px) saturate(140%);
+  -webkit-backdrop-filter: blur(12px) saturate(140%);
+  box-shadow: 0 8px 30px rgba(0, 10, 25, 0.35);
+}
+
+.dd-logo {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-family: var(--dd-font-display);
+  font-weight: 700;
+  font-size: 1.2rem;
+  color: var(--dd-text);
+  text-decoration: none;
+}
+
+.dd-logo-mark {
+  display: inline-block;
+  font-size: 1.35rem;
+}
+
+.dd-nav-link {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 38px;
+  padding: 0 12px;
+  border-radius: 999px;
+  color: var(--dd-muted);
+  font-weight: 600;
+  font-size: 0.92rem;
+  transition: color 0.2s ease, background-color 0.2s ease;
+}
+
+.dd-nav-link:hover {
+  color: var(--dd-text);
+  background: rgba(127, 231, 245, 0.08);
+}
+
+.dd-nav-link-active {
+  color: #1b0d07;
+}
+
+.dd-nav-link-active:hover {
+  color: #1b0d07;
+}
+
+.dd-nav-pill {
+  position: absolute;
+  inset: 0;
+  border-radius: 999px;
+  background: linear-gradient(135deg, var(--dd-orange), var(--dd-coral));
+  box-shadow: 0 4px 16px rgba(255, 122, 89, 0.4);
+}
+
+.dd-panel {
+  position: relative;
+  margin: 0 auto;
+  width: 100%;
+  max-width: 68rem;
+  flex: 1;
+  border-radius: var(--dd-radius);
+  padding: 18px 14px 24px;
+  background: var(--dd-glass-bg);
+  border: 1px solid var(--dd-glass-border);
+  backdrop-filter: blur(16px) saturate(150%);
+  -webkit-backdrop-filter: blur(16px) saturate(150%);
+  box-shadow:
+    0 30px 80px rgba(0, 8, 22, 0.5),
+    inset 0 1px 0 rgba(255, 255, 255, 0.12),
+    inset 0 -40px 80px rgba(0, 20, 40, 0.25);
+}
+
+@media (min-width: 640px) {
+  .dd-panel {
+    padding: 28px 28px 36px;
+  }
+}
+
+@media (min-width: 1024px) {
+  .dd-panel {
+    padding: 36px 40px 44px;
+  }
+}
+
+/* Light shimmer sweeping across the top edge of the panel. */
+.dd-panel::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  background: linear-gradient(
+    100deg,
+    transparent 30%,
+    rgba(180, 240, 255, 0.07) 45%,
+    transparent 60%
+  );
+  background-size: 300% 100%;
+  animation: dd-sheen 9s linear infinite;
+}
+
+@keyframes dd-sheen {
+  from {
+    background-position: 150% 0;
+  }
+  to {
+    background-position: -150% 0;
+  }
+}
+
+/* ---------- Glass cards ------------------------------------------------------ */
+
+.dd-glass {
+  background: rgba(8, 48, 78, 0.5);
+  border: 1px solid var(--dd-glass-border);
+  box-shadow: 0 10px 30px rgba(0, 10, 25, 0.3),
+    inset 0 1px 0 rgba(255, 255, 255, 0.1);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+}
+
+.dd-glass-deep {
+  background: var(--dd-glass-deep-bg);
+}
+
+.dd-glass-coral {
+  background: linear-gradient(
+    140deg,
+    rgba(255, 122, 89, 0.26),
+    rgba(255, 169, 77, 0.12) 60%,
+    rgba(8, 48, 78, 0.5)
+  );
+  border-color: rgba(255, 169, 77, 0.35);
+}
+
+.dd-glass-interactive {
+  cursor: pointer;
+  transition: border-color 0.25s ease, box-shadow 0.25s ease;
+}
+
+.dd-glass-interactive:hover {
+  border-color: rgba(127, 231, 245, 0.45);
+  box-shadow: 0 16px 40px rgba(0, 10, 25, 0.4),
+    0 0 0 1px rgba(127, 231, 245, 0.15), 0 0 30px rgba(46, 211, 198, 0.18);
+}
+
+/* ---------- Buttons ---------------------------------------------------------- */
+
+.dd-btn {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  font-weight: 700;
+  letter-spacing: 0.01em;
+  white-space: nowrap;
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
+  isolation: isolate;
+  transition: box-shadow 0.2s ease, filter 0.2s ease, transform 0.2s ease;
+}
+
+.dd-btn:disabled {
+  cursor: not-allowed;
+  filter: grayscale(0.7) brightness(0.8);
+  opacity: 0.6;
+}
+
+/* Hover shimmer */
+.dd-btn::after {
+  content: "";
+  position: absolute;
+  inset: -2px;
+  z-index: 0;
+  pointer-events: none;
+  background: linear-gradient(
+    110deg,
+    transparent 25%,
+    rgba(255, 255, 255, 0.55) 45%,
+    rgba(255, 255, 255, 0.1) 55%,
+    transparent 70%
+  );
+  transform: translateX(-120%);
+}
+
+.dd-btn:not(:disabled):hover::after {
+  animation: dd-shimmer 0.9s ease;
+}
+
+@keyframes dd-shimmer {
+  to {
+    transform: translateX(120%);
+  }
+}
+
+.dd-btn-coral {
+  color: #2a1006;
+  background: linear-gradient(135deg, var(--dd-sun), var(--dd-orange) 40%, var(--dd-coral));
+  box-shadow: 0 6px 0 #b9482f, 0 10px 24px rgba(255, 122, 89, 0.35),
+    inset 0 2px 0 rgba(255, 255, 255, 0.5);
+}
+
+.dd-btn-coral:not(:disabled):hover {
+  box-shadow: 0 6px 0 #b9482f, 0 14px 34px rgba(255, 122, 89, 0.55),
+    inset 0 2px 0 rgba(255, 255, 255, 0.5);
+}
+
+.dd-btn-coral:not(:disabled):active {
+  transform: translateY(4px);
+  box-shadow: 0 2px 0 #b9482f, 0 6px 14px rgba(255, 122, 89, 0.35),
+    inset 0 2px 0 rgba(255, 255, 255, 0.5);
+}
+
+.dd-btn-sea {
+  color: #022331;
+  background: linear-gradient(135deg, #a8f5ff, var(--dd-aqua) 35%, var(--dd-teal));
+  box-shadow: 0 6px 0 #138a85, 0 10px 24px rgba(46, 211, 198, 0.3),
+    inset 0 2px 0 rgba(255, 255, 255, 0.55);
+}
+
+.dd-btn-sea:not(:disabled):active {
+  transform: translateY(4px);
+  box-shadow: 0 2px 0 #138a85, 0 6px 14px rgba(46, 211, 198, 0.3),
+    inset 0 2px 0 rgba(255, 255, 255, 0.55);
+}
+
+.dd-btn-danger {
+  color: #2b0710;
+  background: linear-gradient(135deg, #ffb3bd, var(--dd-danger));
+  box-shadow: 0 6px 0 #a8283d, 0 10px 24px rgba(255, 93, 115, 0.3),
+    inset 0 2px 0 rgba(255, 255, 255, 0.5);
+}
+
+.dd-btn-danger:not(:disabled):active {
+  transform: translateY(4px);
+  box-shadow: 0 2px 0 #a8283d, inset 0 2px 0 rgba(255, 255, 255, 0.5);
+}
+
+.dd-btn-ghost {
+  color: var(--dd-text);
+  background: rgba(127, 231, 245, 0.08);
+  border: 1px solid rgba(127, 231, 245, 0.3);
+  backdrop-filter: blur(6px);
+}
+
+.dd-btn-ghost:not(:disabled):hover {
+  background: rgba(127, 231, 245, 0.16);
+  border-color: rgba(127, 231, 245, 0.55);
+}
+
+.dd-btn-ghost::after {
+  background: linear-gradient(
+    110deg,
+    transparent 25%,
+    rgba(127, 231, 245, 0.35) 50%,
+    transparent 70%
+  );
+}
+
+.dd-ripple {
+  position: absolute;
+  z-index: 0;
+  border-radius: 50%;
+  pointer-events: none;
+  background: radial-gradient(
+    circle,
+    rgba(255, 255, 255, 0.55) 0%,
+    rgba(255, 255, 255, 0.25) 40%,
+    transparent 70%
+  );
+  transform: scale(0);
+  animation: dd-ripple 0.65s ease-out forwards;
+}
+
+@keyframes dd-ripple {
+  to {
+    transform: scale(1);
+    opacity: 0;
+  }
+}
+
+/* ---------- Progress --------------------------------------------------------- */
+
+.dd-progress {
+  position: relative;
+  width: 100%;
+  overflow: hidden;
+  border-radius: 999px;
+  background: rgba(2, 18, 34, 0.65);
+  border: 1px solid rgba(127, 231, 245, 0.22);
+  box-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.45);
+}
+
+.dd-progress-fill {
+  position: relative;
+  height: 100%;
+  min-width: 0;
+  border-radius: inherit;
+  background: linear-gradient(90deg, var(--dd-teal), var(--dd-aqua) 60%, var(--dd-sun));
+  box-shadow: 0 0 14px rgba(127, 231, 245, 0.55);
+  overflow: hidden;
+}
+
+.dd-progress-wave {
+  position: absolute;
+  inset: 0;
+  background: repeating-linear-gradient(
+    -55deg,
+    rgba(255, 255, 255, 0.28) 0 8px,
+    rgba(255, 255, 255, 0) 8px 18px
+  );
+  background-size: 200% 100%;
+  animation: dd-progress-flow 1.6s linear infinite;
+}
+
+.dd-progress-bubbles {
+  position: absolute;
+  right: 4px;
+  top: 50%;
+  width: 6px;
+  height: 6px;
+  margin-top: -3px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.95);
+  box-shadow: 0 0 10px 3px rgba(255, 255, 255, 0.6);
+  animation: dd-progress-glint 1.4s ease-in-out infinite;
+}
+
+@keyframes dd-progress-flow {
+  to {
+    background-position: -36px 0;
+  }
+}
+
+@keyframes dd-progress-glint {
+  50% {
+    transform: scale(0.5);
+    opacity: 0.5;
+  }
+}
+
+/* ---------- Skill cards ------------------------------------------------------ */
+
+.dd-skill-card {
+  position: relative;
+  overflow: hidden;
+  border-radius: 22px;
+  color: var(--dd-text);
+  text-decoration: none;
+  background: linear-gradient(160deg, rgba(14, 70, 105, 0.6), rgba(5, 32, 56, 0.7));
+  border: 1px solid var(--dd-glass-border);
+  box-shadow: 0 10px 28px rgba(0, 10, 25, 0.3),
+    inset 0 1px 0 rgba(255, 255, 255, 0.1);
+  transition: border-color 0.25s ease, box-shadow 0.25s ease;
+}
+
+.dd-skill-card::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: radial-gradient(
+    120% 70% at 100% 0%,
+    rgba(255, 169, 77, 0.16),
+    transparent 55%
+  );
+  opacity: 0.6;
+  transition: opacity 0.3s ease;
+}
+
+.dd-skill-card::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(
+    110deg,
+    transparent 30%,
+    rgba(180, 240, 255, 0.16) 48%,
+    transparent 62%
+  );
+  transform: translateX(-120%);
+}
+
+.dd-skill-card:hover {
+  border-color: rgba(255, 169, 77, 0.55);
+  box-shadow: 0 18px 40px rgba(0, 10, 25, 0.45),
+    0 0 32px rgba(255, 122, 89, 0.18);
+}
+
+.dd-skill-card:hover::before {
+  opacity: 1;
+}
+
+.dd-skill-card:hover::after {
+  animation: dd-shimmer 1s ease;
+}
+
+.dd-skill-emoji {
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  font-size: 1.6rem;
+  border-radius: 16px;
+  background: radial-gradient(circle at 30% 25%, rgba(255, 255, 255, 0.25), rgba(127, 231, 245, 0.08));
+  border: 1px solid rgba(127, 231, 245, 0.25);
+  transition: transform 0.35s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+.dd-skill-card:hover .dd-skill-emoji {
+  transform: rotate(-8deg) scale(1.12);
+}
+
+.dd-chip {
+  display: inline-flex;
+  align-items: center;
+  height: 24px;
+  padding: 0 10px;
+  border-radius: 999px;
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--dd-aqua);
+  background: rgba(127, 231, 245, 0.1);
+  border: 1px solid rgba(127, 231, 245, 0.22);
+}
+
+.dd-dive-cta {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: 700;
+  color: var(--dd-orange);
+}
+
+.dd-dive-arrow {
+  display: inline-block;
+  transition: transform 0.3s ease;
+}
+
+.dd-skill-card:hover .dd-dive-arrow {
+  animation: dd-dive-bob 0.8s ease-in-out infinite;
+}
+
+@keyframes dd-dive-bob {
+  50% {
+    transform: translateY(4px);
+  }
+}
+
+/* ---------- Dev strip -------------------------------------------------------- */
+
+.dd-dev-strip {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 14px;
+  padding: 10px 14px;
+  border-radius: 18px;
+  border: 1px dashed rgba(255, 209, 102, 0.45);
+  background: rgba(2, 18, 34, 0.5);
+}
+
+/* ---------- Reduced motion --------------------------------------------------- */
+
+@media (prefers-reduced-motion: reduce) {
+  .dd-root *,
+  .dd-root *::before,
+  .dd-root *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+  }
+
+  .dd-diver-bubbles {
+    display: none;
+  }
+}
+
+/* ===================================================================
+   ILYH theme — mint/teal + blue glass, white active pill, bottom dock.
+   Overrides the earlier coral palette; keep this block last.
+   =================================================================== */
+
+.dd-root {
+  --dd-coral: #3ee0b4; /* primary accent: mint */
+  --dd-orange: #2fb6d8; /* secondary: teal-sky */
+  --dd-sun: #a6f5dc; /* highlight */
+  --dd-teal: #2bd4a4;
+  --dd-aqua: #7fe3f0;
+  --dd-glass-bg: rgba(12, 46, 82, 0.5);
+  --dd-glass-deep-bg: rgba(8, 30, 58, 0.78);
+  --dd-glass-border: rgba(255, 255, 255, 0.13);
+  --dd-radius: 26px;
+}
+
+.dd-root ::selection {
+  background: rgba(62, 224, 180, 0.4);
+}
+
+/* Primary button: mint → teal, like ILYH's "+" button. */
+.dd-btn-coral {
+  color: #042a2a;
+  background: linear-gradient(135deg, #8ff3cf, #3ee0b4 45%, #22b4c8);
+  box-shadow: 0 6px 0 #148a86, 0 10px 24px rgba(43, 212, 164, 0.35),
+    inset 0 2px 0 rgba(255, 255, 255, 0.5);
+}
+.dd-btn-coral:not(:disabled):hover {
+  box-shadow: 0 6px 0 #148a86, 0 14px 34px rgba(43, 212, 164, 0.55),
+    inset 0 2px 0 rgba(255, 255, 255, 0.5);
+}
+.dd-btn-coral:not(:disabled):active {
+  box-shadow: 0 2px 0 #148a86, 0 6px 14px rgba(43, 212, 164, 0.35),
+    inset 0 2px 0 rgba(255, 255, 255, 0.5);
+}
+
+/* Hero / highlighted card: the mint → blue gradient of "Still to buy". */
+.dd-glass-coral {
+  background: linear-gradient(
+    135deg,
+    rgba(70, 214, 184, 0.85) 0%,
+    rgba(52, 160, 220, 0.82) 55%,
+    rgba(60, 110, 230, 0.85) 100%
+  );
+  border-color: rgba(255, 255, 255, 0.28);
+  box-shadow: 0 20px 50px rgba(10, 60, 110, 0.45),
+    inset 0 1px 0 rgba(255, 255, 255, 0.35);
+}
+
+/* Header: just the logo, transparent like ILYH's big title row. */
+.dd-topbar {
+  background: transparent;
+  border-color: transparent;
+  box-shadow: none;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  padding: 6px 4px;
+}
+.dd-logo {
+  font-size: 1.7rem;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+}
+
+/* Bottom dock: floating glass pill, active item is a white pill. */
+.dd-topbar nav {
+  position: fixed;
+  left: 50%;
+  bottom: max(14px, env(safe-area-inset-bottom));
+  transform: translateX(-50%);
+  z-index: 40;
+  gap: 4px;
+  padding: 7px;
+  border-radius: 999px;
+  background: rgba(8, 32, 60, 0.72);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  backdrop-filter: blur(16px) saturate(150%);
+  -webkit-backdrop-filter: blur(16px) saturate(150%);
+  box-shadow: 0 14px 40px rgba(0, 10, 25, 0.5);
+}
+.dd-nav-link {
+  height: 46px;
+  padding: 0 16px;
+  color: rgba(225, 240, 250, 0.82);
+}
+.dd-nav-link-active,
+.dd-nav-link-active:hover {
+  color: #0b2440;
+}
+.dd-nav-pill {
+  background: #ffffff;
+  box-shadow: 0 4px 16px rgba(255, 255, 255, 0.25);
+}
+/* Labels only on the active item, like ILYH's dock. */
+.dd-nav-link:not(.dd-nav-link-active) span.relative:not([aria-hidden]) {
+  display: none;
+}
+.dd-nav-link-active span.relative:not([aria-hidden]) {
+  display: inline;
+}
+
+/* Leave room for the dock at the bottom of every page. */
+.dd-shell {
+  padding-bottom: 104px;
+}
+@media (min-width: 640px) {
+  .dd-shell {
+    padding-bottom: 110px;
+  }
+}
+
+/* Valko peeks in small from the bottom-left edge, as in ILYH. */
+.dd-diver {
+  left: 0;
+  width: clamp(52px, 5.5vw, 84px);
+  bottom: 96px;
+}

@@ -1,0 +1,115 @@
+# Deploy Deep Dive to Azure App Service.
+#
+# Two modes (pick with the repository variable DEPLOY_MODE, default "node"):
+#   node       -> Linux Web App, Node 20 runtime, zip of the Next.js standalone build.
+#                 Needs only AZURE_WEBAPP_NAME + AZURE_WEBAPP_PUBLISH_PROFILE.
+#   container  -> Web App for Containers. Builds the Dockerfile, pushes to
+#                 Azure Container Registry, then points the Web App at the image.
+#                 Also needs ACR_LOGIN_SERVER, ACR_USERNAME, ACR_PASSWORD.
+#
+# Secrets are placeholders – configure them in GitHub → Settings → Secrets and
+# variables → Actions. Never commit real values. See docs/DEPLOY_AZURE.md.
+
+name: Deploy to Azure App Service
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: 'Deploy mode (node | container)'
+        required: false
+        default: ''
+
+permissions:
+  contents: read
+
+concurrency:
+  group: azure-app-service
+  cancel-in-progress: false
+
+env:
+  NODE_VERSION: '20'
+  PNPM_VERSION: '9.12.3'
+
+jobs:
+  node:
+    name: Build & deploy (Node runtime)
+    if: ${{ (github.event.inputs.mode || vars.DEPLOY_MODE || 'node') == 'node' }}
+    runs-on: ubuntu-latest
+    environment: production
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: ${{ env.PNPM_VERSION }}
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Lint (biome)
+        run: pnpm exec biome lint .
+        continue-on-error: true
+
+      - name: Build (Next.js standalone)
+        env:
+          NEXT_TELEMETRY_DISABLED: '1'
+        run: pnpm exec next build
+
+      - name: Assemble standalone package
+        run: |
+          cp -r public .next/standalone/public
+          mkdir -p .next/standalone/.next
+          cp -r .next/static .next/standalone/.next/static
+          mkdir -p .next/standalone/migrations
+          cp lib/learn/progress/migration.sql .next/standalone/migrations/learn.sql
+          cd .next/standalone && zip -qr ../../release.zip .
+
+      - name: Deploy to Azure Web App
+        uses: azure/webapps-deploy@v3
+        with:
+          app-name: ${{ secrets.AZURE_WEBAPP_NAME }}
+          publish-profile: ${{ secrets.AZURE_WEBAPP_PUBLISH_PROFILE }}
+          package: release.zip
+
+  container:
+    name: Build image & deploy (Web App for Containers)
+    if: ${{ (github.event.inputs.mode || vars.DEPLOY_MODE || 'node') == 'container' }}
+    runs-on: ubuntu-latest
+    environment: production
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: docker/setup-buildx-action@v3
+
+      - name: Log in to Azure Container Registry
+        uses: docker/login-action@v3
+        with:
+          registry: ${{ secrets.ACR_LOGIN_SERVER }}
+          username: ${{ secrets.ACR_USERNAME }}
+          password: ${{ secrets.ACR_PASSWORD }}
+
+      - name: Build & push image
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          push: true
+          tags: |
+            ${{ secrets.ACR_LOGIN_SERVER }}/deep-dive:${{ github.sha }}
+            ${{ secrets.ACR_LOGIN_SERVER }}/deep-dive:latest
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+      - name: Deploy image to Azure Web App
+        uses: azure/webapps-deploy@v3
+        with:
+          app-name: ${{ secrets.AZURE_WEBAPP_NAME }}
+          publish-profile: ${{ secrets.AZURE_WEBAPP_PUBLISH_PROFILE }}
+          images: ${{ secrets.ACR_LOGIN_SERVER }}/deep-dive:${{ github.sha }}

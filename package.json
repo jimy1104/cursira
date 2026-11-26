@@ -1,0 +1,37 @@
+{
+  "name": "cursira",
+  "version": "1.0.0",
+  "private": true,
+  "scripts": {
+    "dev": "next dev --turbo",
+    "build": "next build",
+    "start": "next start",
+    "lint": "biome lint .",
+    "typecheck": "tsc --noEmit -p .",
+    "test": "tsx lib/learn/curation/__tests__/score.test.ts"
+  },
+  "dependencies": {
+    "ai": "5.0.0-beta.6",
+    "clsx": "^2.1.1",
+    "drizzle-orm": "^0.34.0",
+    "framer-motion": "^11.3.19",
+    "next": "15.3.0-canary.31",
+    "postgres": "^3.4.4",
+    "react": "19.0.0-rc-45804af1-20241021",
+    "react-dom": "19.0.0-rc-45804af1-20241021",
+    "server-only": "^0.0.1",
+    "tailwind-merge": "^2.5.2",
+    "zod": "^3.25.68"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "1.9.4",
+    "@types/node": "^22.8.6",
+    "@types/react": "^18",
+    "@types/react-dom": "^18",
+    "postcss": "^8",
+    "tailwindcss": "^3.4.1",
+    "tsx": "^4.19.1",
+    "typescript": "^5.6.3"
+  },
+  "packageManager": "pnpm@9.12.3"
+}
