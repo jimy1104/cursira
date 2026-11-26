@@ -4,12 +4,21 @@ import { generateObject, type LanguageModel } from 'ai';
 import { z } from 'zod';
 
 /**
- * Returns the configured model, or null. No paid AI provider is wired in:
- * lessons use the free deterministic generator. To add one later, return a
- * LanguageModel here (e.g. from an AI SDK provider package).
+ * Returns the configured model, or null when no key is set (lessons then use
+ * the free deterministic generator).
+ * Google Gemini via GOOGLE_GENERATIVE_AI_API_KEY (free tier in Google AI Studio).
+ * DEEPDIVE_MODEL picks the Gemini model; DEEPDIVE_LLM=off disables AI.
  */
 export async function getLearnModel(): Promise<LanguageModel | null> {
-  return null;
+  if (process.env.DEEPDIVE_LLM === 'off') return null;
+  if (!process.env.GOOGLE_GENERATIVE_AI_API_KEY) return null;
+  try {
+    const { google } = await import('@ai-sdk/google');
+    return google(process.env.DEEPDIVE_MODEL || 'gemini-2.5-flash');
+  } catch (err) {
+    console.warn('[deep-dive] Gemini unavailable:', err);
+    return null;
+  }
 }
 
 export interface RerankInput {
