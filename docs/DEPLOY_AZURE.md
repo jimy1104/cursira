@@ -90,6 +90,11 @@ az webapp config set -g $RG -n $APP --web-sockets-enabled true
 
 ## 4. Variables de entorno (App Settings)
 
+> **Importante (runtime Node):** en *Configuración → Variables de entorno* añade
+> `SCM_DO_BUILD_DURING_DEPLOYMENT=false` y `ENABLE_ORYX_BUILD=false`. El paquete
+> ya llega compilado con sus dependencias; si Azure (Oryx) lo recompila, reemplaza
+> `node_modules` y la app falla con `Cannot find module 'styled-jsx/package.json'`.
+
 Configúralas en *Portal → App Service → Configuración → Variables de entorno*
 o con la CLI:
 
