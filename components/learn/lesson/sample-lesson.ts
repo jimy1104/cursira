@@ -4,15 +4,15 @@ import type { Lesson } from '@/lib/learn/types';
 export const sampleLesson: Lesson = {
   skillSlug: 'cpr-basics',
   video: {
-    youtubeId: 'ILxjxfB4zNk',
-    title: 'Hands-only CPR: the essential steps',
-    channel: 'British Heart Foundation',
-    durationSec: 180,
+    youtubeId: 'hizBdM1Ob68',
+    title: 'Learn How To Do CPR',
+    channel: 'HealthSketch',
+    durationSec: 243,
     viewCount: 4_200_000,
     likeCount: 38_000,
     commentCount: 2_100,
     language: 'en',
-    thumbnailUrl: 'https://i.ytimg.com/vi/ILxjxfB4zNk/hqdefault.jpg',
+    thumbnailUrl: 'https://i.ytimg.com/vi/hizBdM1Ob68/hqdefault.jpg',
     score: {
       views: 88,
       engagement: 74,
