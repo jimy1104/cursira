@@ -84,7 +84,7 @@ export function LessonPlayer({
     <div className="mx-auto flex w-full max-w-3xl flex-col gap-4 px-4 pb-16 pt-4 sm:pt-8">
       <header className="flex items-center gap-3 text-white">
         <Link
-          href="/learn"
+          href="/deep-dive"
           aria-label="Back to skills"
           className="flex size-10 shrink-0 items-center justify-center rounded-full border border-white/20 bg-slate-900/40 backdrop-blur-xl transition hover:bg-white/15"
         >

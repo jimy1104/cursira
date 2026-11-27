@@ -95,7 +95,7 @@ export function DoneStep({
       <div className="flex flex-col-reverse gap-3 sm:flex-row sm:justify-between">
         <GhostButton onClick={onReplay}>↺ Replay the games</GhostButton>
         <Link
-          href="/learn"
+          href="/deep-dive"
           className="inline-flex min-h-11 items-center justify-center rounded-full bg-gradient-to-r from-cyan-400 to-sky-500 px-6 py-2.5 font-semibold text-slate-950 shadow-lg shadow-cyan-500/30 transition hover:brightness-110"
         >
           Pick your next dive →
