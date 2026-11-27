@@ -4,13 +4,15 @@ import { motion } from 'framer-motion';
 import Link from 'next/link';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { emitOcean } from '@/lib/learn/ocean-events';
-import type { Attempt, Lesson, Question } from '@/lib/learn/types';
+import { getSampleSkill } from '@/lib/learn/skills';
+import type { Attempt, Lesson, Question, Skill } from '@/lib/learn/types';
 import { DoneStep } from './done-step';
 import { GlassCard, PrimaryButton } from './glass';
 import { PodcastStep } from './podcast-step';
 import { PracticeStep } from './practice-step';
+import { ProjectStep } from './project-step';
 import { sampleLesson } from './sample-lesson';
-import { STEPS, type StepId, Stepper } from './stepper';
+import { type StepId, Stepper, stepsFor } from './stepper';
 import { VideoStep } from './video-step';
 import { wordBank } from './utils';
 
@@ -135,6 +137,7 @@ export function LessonPlayer({
           lesson={load.lesson}
           title={title}
           isSample={load.isSample}
+          skill={getSampleSkill(slug)}
         />
       )}
     </div>
@@ -145,11 +148,14 @@ function LessonFlow({
   lesson,
   title,
   isSample,
+  skill,
 }: {
   lesson: Lesson;
   title: string;
   isSample: boolean;
+  skill?: Skill;
 }) {
+  const steps = useMemo(() => stepsFor(!!skill?.project), [skill]);
   const [step, setStep] = useState<StepId>('watch');
   const [reached, setReached] = useState(0);
   const [results, setResults] = useState<Record<string, boolean>>({});
@@ -157,12 +163,15 @@ function LessonFlow({
   const [replay, setReplay] = useState(0);
   const distractors = useMemo(() => wordBank(lesson), [lesson]);
 
-  const goTo = useCallback((id: StepId) => {
-    const idx = STEPS.findIndex((s) => s.id === id);
-    setReached((r) => Math.max(r, idx));
-    setStep(id);
-    window.scrollTo({ top: 0, behavior: 'smooth' });
-  }, []);
+  const goTo = useCallback(
+    (id: StepId) => {
+      const idx = steps.findIndex((s) => s.id === id);
+      setReached((r) => Math.max(r, idx));
+      setStep(id);
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    },
+    [steps],
+  );
 
   const onAnswer = useCallback((q: Question, correct: boolean) => {
     setResults((r) => (q.id in r ? r : { ...r, [q.id]: correct }));
@@ -185,7 +194,7 @@ function LessonFlow({
 
   return (
     <>
-      <Stepper current={step} reached={reached} onSelect={setStep} />
+      <Stepper steps={steps} current={step} reached={reached} onSelect={setStep} />
       {isSample && (
         <p className="rounded-full border border-amber-200/30 bg-amber-300/15 px-4 py-1.5 text-center text-xs text-amber-50 backdrop-blur">
           Showing a sample lesson while the live curator is offline.
@@ -213,6 +222,14 @@ function LessonFlow({
               results={results}
               distractors={distractors}
               onAnswer={onAnswer}
+              onContinue={() => goTo(skill?.project ? 'project' : 'listen')}
+              continueLabel={skill?.project ? 'Your turn →' : undefined}
+            />
+          )}
+          {step === 'project' && skill?.project && (
+            <ProjectStep
+              lesson={lesson}
+              skill={skill}
               onContinue={() => goTo('listen')}
             />
           )}

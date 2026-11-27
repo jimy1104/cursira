@@ -3,30 +3,41 @@
 import { motion } from 'framer-motion';
 import { cx } from './glass';
 
-export const STEPS = [
+export const ALL_STEPS = [
   { id: 'watch', label: 'Watch', icon: '▶' },
   { id: 'practice', label: 'Practice', icon: '🎮' },
+  { id: 'project', label: 'Your turn', icon: '✍️' },
   { id: 'listen', label: 'Listen', icon: '🎧' },
   { id: 'done', label: 'Done', icon: '🏅' },
 ] as const;
 
-export type StepId = (typeof STEPS)[number]['id'];
+export type StepId = (typeof ALL_STEPS)[number]['id'];
+export type StepDef = (typeof ALL_STEPS)[number];
+
+/** Steps without "Your turn" (skills that have no project). */
+export const STEPS: readonly StepDef[] = ALL_STEPS.filter((s) => s.id !== 'project');
+
+export function stepsFor(hasProject: boolean): readonly StepDef[] {
+  return hasProject ? ALL_STEPS : STEPS;
+}
 
 export function Stepper({
   current,
   reached,
   onSelect,
+  steps = STEPS,
 }: {
+  steps?: readonly StepDef[];
   current: StepId;
   /** Furthest step index unlocked so far. */
   reached: number;
   onSelect: (id: StepId) => void;
 }) {
-  const currentIdx = STEPS.findIndex((s) => s.id === current);
+  const currentIdx = steps.findIndex((s) => s.id === current);
   return (
     <nav aria-label="Lesson steps">
       <ol className="flex items-center gap-1 rounded-full border border-white/20 bg-slate-900/40 p-1 backdrop-blur-xl">
-        {STEPS.map((step, i) => {
+        {steps.map((step, i) => {
           const isCurrent = i === currentIdx;
           const unlocked = i <= reached;
           return (
@@ -37,7 +48,7 @@ export function Stepper({
                 onClick={() => onSelect(step.id)}
                 aria-current={isCurrent ? 'step' : undefined}
                 className={cx(
-                  'relative flex h-10 w-full items-center justify-center gap-1.5 rounded-full text-xs font-semibold transition-colors sm:text-sm',
+                  'relative flex h-10 w-full items-center justify-center gap-1 rounded-full px-1 text-[11px] font-semibold transition-colors sm:gap-1.5 sm:text-sm',
                   isCurrent
                     ? 'text-slate-950'
                     : unlocked
@@ -55,7 +66,14 @@ export function Stepper({
                 <span className="relative" aria-hidden>
                   {i < reached && !isCurrent ? '✓' : step.icon}
                 </span>
-                <span className="relative">{step.label}</span>
+                <span
+                  className={cx(
+                    'relative whitespace-nowrap',
+                    steps.length > 4 && !isCurrent && 'sr-only sm:not-sr-only',
+                  )}
+                >
+                  {step.label}
+                </span>
               </button>
             </li>
           );

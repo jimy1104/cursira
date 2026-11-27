@@ -10,8 +10,9 @@ import {
   rewardComplete,
   updateProfile,
 } from './economy';
-import { COUPONS, couponCredits, type ProgressSnapshot } from './catalog';
+import { COUPONS, couponCredits, MILESTONE_MEDALS, type ProgressSnapshot } from './catalog';
 import {
+  awardMedals,
   type CompleteSkillInput,
   completeSkill,
   equipMedals,
@@ -142,5 +143,13 @@ export async function editProfile(userId: string, patch: ProfilePatch) {
   return withUser(userId, async (record) => {
     const next = updateProfile(record, patch);
     return { record: next, result: snapshot(next) };
+  });
+}
+
+/** "Your turn" project submitted: first-project medal (once). */
+export async function awardProjectMedal(userId: string): Promise<Medal[]> {
+  return withUser(userId, async (record) => {
+    const { record: next, newMedals } = awardMedals(record, [MILESTONE_MEDALS.firstProject]);
+    return { record: next, result: newMedals };
   });
 }

@@ -5,6 +5,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { QuestionGame } from '@/components/learn/games/question-game';
 import type { Lesson, Question } from '@/lib/learn/types';
 import { Feedback } from './feedback';
+import { HowWePicked, ReadDeeper } from './funnel-panel';
 import { cx, GhostButton, GlassCard, PrimaryButton } from './glass';
 import { findKeyPoint, formatTime } from './utils';
 import { loadYouTubeApi, type YTPlayer, YT_STATE } from './youtube';
@@ -164,7 +165,7 @@ export function VideoStep({
     <div className="flex flex-col gap-4">
       <GlassCard className="p-2 sm:p-3">
         {/* Video and overlay share one grid cell so the overlay can grow on phones. */}
-        <div className="grid overflow-hidden rounded-2xl bg-black/60 [&>*]:[grid-area:1/1]">
+        <div className="grid grid-cols-[minmax(0,1fr)] overflow-hidden rounded-2xl bg-black/60 [&>*]:[grid-area:1/1]">
           <div className="relative aspect-video w-full">
             <div
               ref={hostRef}
@@ -293,6 +294,8 @@ export function VideoStep({
           unlock practice.
         </p>
       )}
+      <HowWePicked lesson={lesson} />
+      <ReadDeeper sources={lesson.sources} />
     </div>
   );
 }

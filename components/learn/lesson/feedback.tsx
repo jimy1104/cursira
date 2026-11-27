@@ -66,7 +66,13 @@ export function Feedback({
           {answerText(question)}
         </p>
       )}
-      {keyPoint && (
+      {'explanation' in question && question.explanation && (
+        <p className="mt-2 text-sm text-white/85">
+          <span className="font-semibold text-cyan-100">Why: </span>
+          {question.explanation}
+        </p>
+      )}
+      {keyPoint && !('explanation' in question && question.explanation) && (
         <p className="mt-2 text-sm text-white/75">
           <span className="font-semibold text-cyan-100">Key point: </span>
           {keyPoint}
