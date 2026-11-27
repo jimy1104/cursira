@@ -14,7 +14,9 @@ export function PracticeStep({
   distractors,
   onAnswer,
   onContinue,
+  continueLabel = 'Listen to the recap →',
 }: {
+  continueLabel?: string;
   lesson: Lesson;
   results: Record<string, boolean>;
   distractors: string[];
@@ -104,7 +106,7 @@ export function PracticeStep({
                   className="self-end"
                   onClick={() => (isLast ? onContinue() : setIndex(index + 1))}
                 >
-                  {isLast ? 'Listen to the recap →' : 'Next game →'}
+                  {isLast ? continueLabel : 'Next game →'}
                 </PrimaryButton>
               </div>
             )}

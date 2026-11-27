@@ -159,7 +159,19 @@ export function sourceFunnel(
   for (const s of raw) {
     const key = s.doi ?? normTitle(s.title);
     const prev = byKey.get(key);
-    if (!prev || (!prev.pdfUrl && s.pdfUrl) || (!prev.abstract && s.abstract)) byKey.set(key, { ...prev, ...s, citations: Math.max(prev?.citations ?? 0, s.citations) });
+    if (!prev) {
+      byKey.set(key, s);
+      continue;
+    }
+    byKey.set(key, {
+      ...prev,
+      abstract: s.abstract.length > prev.abstract.length ? s.abstract : prev.abstract,
+      pdfUrl: prev.pdfUrl ?? s.pdfUrl,
+      isOpenAccess: prev.isOpenAccess || s.isOpenAccess,
+      citations: Math.max(prev.citations, s.citations),
+      year: prev.year ?? s.year,
+      venue: prev.venue ?? s.venue,
+    });
   }
   let pool = [...byKey.values()];
   funnel.push({ stage: 1, label: 'Found', rule: 'OpenAlex + Semantic Scholar search, duplicates merged', kept: pool.length, dropped: raw.length - pool.length, examplesDropped: [] });

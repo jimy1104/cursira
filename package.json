@@ -8,7 +8,7 @@
     "start": "next start",
     "lint": "biome lint .",
     "typecheck": "tsc --noEmit -p .",
-    "test": "tsx lib/learn/curation/__tests__/score.test.ts"
+    "test": "tsx lib/learn/curation/__tests__/score.test.ts && tsx lib/learn/curation/__tests__/funnel.test.ts && tsx lib/learn/curation/__tests__/sources.test.ts && tsx lib/learn/curation/__tests__/questions.test.ts"
   },
   "dependencies": {
     "@ai-sdk/google": "2.0.0-beta.4",
