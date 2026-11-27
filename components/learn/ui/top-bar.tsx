@@ -19,7 +19,7 @@ export function TopBar() {
       <Link
         href="/deep-dive"
         className="dd-logo group"
-        aria-label="Deep Dive home"
+        aria-label="Cursito home"
       >
         <motion.span
           aria-hidden="true"
@@ -34,7 +34,7 @@ export function TopBar() {
           🤿
         </motion.span>
         <span className="dd-logo-text">
-          Deep <span className="text-[var(--dd-coral)]">Dive</span>
+          Curs<span className="text-[var(--dd-coral)]">ito</span>
         </span>
       </Link>
       <nav aria-label="Main" className="flex items-center gap-1 sm:gap-1.5">

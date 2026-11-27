@@ -9,7 +9,7 @@ const geist = Geist({
 });
 
 export const metadata: Metadata = {
-  title: 'Cursira – Deep Dive',
+  title: 'Cursito',
   description:
     'Learn any skill in a single dive: the best short videos, playful games and Valko the diver.',
 };

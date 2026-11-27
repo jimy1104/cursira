@@ -1,6 +1,6 @@
 'use client';
 
-import { AnimatePresence, motion } from 'framer-motion';
+import { motion } from 'framer-motion';
 import Link from 'next/link';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { emitOcean } from '@/lib/learn/ocean-events';
@@ -92,7 +92,7 @@ export function LessonPlayer({
         </Link>
         <div className="min-w-0">
           <p className="text-xs font-semibold uppercase tracking-widest text-cyan-200 drop-shadow">
-            Deep Dive
+            Cursito
           </p>
           <h1 className="truncate text-xl font-bold drop-shadow sm:text-2xl">
             {title}
@@ -164,12 +164,10 @@ function LessonFlow({
           Showing a sample lesson while the live curator is offline.
         </p>
       )}
-      <AnimatePresence mode="wait">
-        <motion.section
+              <motion.section
           key={step}
           initial={{ opacity: 0, y: 16 }}
           animate={{ opacity: 1, y: 0 }}
-          exit={{ opacity: 0, y: -16 }}
           transition={{ duration: 0.25 }}
         >
           {step === 'watch' && (
@@ -203,7 +201,6 @@ function LessonFlow({
             />
           )}
         </motion.section>
-      </AnimatePresence>
     </>
   );
 }

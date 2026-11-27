@@ -76,12 +76,10 @@ export function PracticeStep({
         <ComboBadge combo={combo} />
       </div>
 
-      <AnimatePresence mode="wait">
-        <motion.div
+              <motion.div
           key={q.id}
           initial={{ opacity: 0, x: 40, rotate: 1 }}
           animate={{ opacity: 1, x: 0, rotate: 0 }}
-          exit={{ opacity: 0, x: -40, rotate: -1 }}
           transition={{ type: 'spring', stiffness: 220, damping: 24 }}
         >
           <GlassCard>
@@ -112,7 +110,6 @@ export function PracticeStep({
             )}
           </GlassCard>
         </motion.div>
-      </AnimatePresence>
       {bestCombo >= 3 && (
         <p className="text-center text-xs text-white/70">
           Best streak this lesson: {bestCombo} in a row 🔥

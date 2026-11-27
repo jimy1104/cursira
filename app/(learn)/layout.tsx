@@ -13,8 +13,8 @@ const display = Plus_Jakarta_Sans({
 
 export const metadata: Metadata = {
   title: {
-    default: 'Deep Dive – Learn any skill in a day',
-    template: '%s · Deep Dive',
+    default: 'Cursito – Learn any skill in a day',
+    template: '%s · Cursito',
   },
   description:
     'Dive into bite-sized skills with the best short videos, playful games and Valko the diver.',

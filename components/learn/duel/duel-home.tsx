@@ -152,7 +152,7 @@ export function DuelHome({ initialPack }: { initialPack?: string }) {
         <section className={`${glass} flex flex-col gap-4 p-6`}>
           <h2 className="dd-display text-xl font-bold">Start a duel</h2>
           <div className="grid gap-2">
-            {(packs.length ? packs : [{ slug: 'deep-dive-mixed', title: 'Deep Dive Mix', emoji: '🌊', questions: 9 }]).map(
+            {(packs.length ? packs : [{ slug: 'deep-dive-mixed', title: 'Cursito Mix', emoji: '🌊', questions: 9 }]).map(
               (p) => (
                 <button
                   key={p.slug}

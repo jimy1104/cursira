@@ -1,6 +1,6 @@
-# Despliegue de Deep Dive en Azure App Service
+# Despliegue de Cursito en Azure App Service
 
-Esta guía explica, paso a paso, cómo publicar Deep Dive (Next.js 15) en
+Esta guía explica, paso a paso, cómo publicar Cursito (Next.js 15) en
 **Azure App Service** usando GitHub Actions. Hay dos modos:
 
 | Modo | Qué se despliega | Secretos mínimos |
@@ -125,7 +125,7 @@ Ejecuta las migraciones una vez (y tras cada cambio de esquema) desde tu equipo
 o desde un job manual:
 
 ```bash
-# Tablas de Deep Dive (progreso, medallas, cupones)
+# Tablas de Cursito (progreso, medallas, cupones)
 psql "postgres://..." -f lib/learn/progress/migration.sql
 ```
 

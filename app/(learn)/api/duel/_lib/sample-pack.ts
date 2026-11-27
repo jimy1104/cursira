@@ -180,7 +180,7 @@ export const PYTHON_PACK: DuelPack = {
 
 export const MIXED_PACK: DuelPack = {
   slug: 'deep-dive-mixed',
-  title: 'Deep Dive Mix',
+  title: 'Cursito Mix',
   emoji: '🌊',
   questions: [
     ...CPR_PACK.questions.slice(0, 4),

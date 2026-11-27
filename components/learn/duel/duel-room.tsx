@@ -201,9 +201,9 @@ function Lobby({
   const link = typeof window !== 'undefined' ? `${window.location.origin}/duel/${view.code}` : '';
 
   async function share() {
-    const text = `Duel me on Deep Dive (${view.packTitle})! Code ${view.code}`;
+    const text = `Duel me on Cursito (${view.packTitle})! Code ${view.code}`;
     if (navigator.share) {
-      await navigator.share({ title: 'Deep Dive duel', text, url: link }).catch(() => undefined);
+      await navigator.share({ title: 'Cursito duel', text, url: link }).catch(() => undefined);
       return;
     }
     await navigator.clipboard.writeText(link).catch(() => undefined);

@@ -1,4 +1,4 @@
-# Cursira · Deep Dive
+# Cursito
 
 Aprende una habilidad útil en 1 día (3 como máximo): Valko busca el **mejor video corto en inglés**, lo convierte en **preguntas dentro del video**, **juegos** y un **resumen en audio**, y te premia con **medallas** y **cupones**. También puedes retar a un amigo en un **duelo en vivo**.
 
