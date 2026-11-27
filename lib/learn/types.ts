@@ -79,6 +79,45 @@ export type Question =
       id: string;
       prompt: string;
       steps: string[]; // correct order
+    }
+  /* ---- v2 illustrated games (all built from real course content) ---- */
+  | {
+      /** Swipe right "I know it", left "teach me": flashcards from key facts. */
+      kind: 'swipe-cards';
+      id: string;
+      cards: { front: string; back: string; emoji?: string }[];
+    }
+  | {
+      /** Detective: characters make statements, one is wrong; find who. */
+      kind: 'detective';
+      id: string;
+      scene: string; // short story setup grounded in the content
+      suspects: { name: string; avatarSeed: string; says: string }[];
+      culpritIndex: number; // the one whose statement is false
+      explanation: string;
+    }
+  | {
+      /** Tap words from a bank to fill several gaps in a real passage. */
+      kind: 'tap-passage';
+      id: string;
+      passage: string; // gaps marked as {{word}}
+      distractors: string[];
+    }
+  | {
+      /** Drop labels on hotspots of an illustration (SVG scene or image). */
+      kind: 'label-image';
+      id: string;
+      prompt: string;
+      imageUrl?: string;
+      sceneId?: string; // built-in illustrated scene when no image
+      hotspots: { x: number; y: number; label: string }[]; // x,y in %
+    }
+  | {
+      /** True/false speed round against a timer, combo multiplier. */
+      kind: 'speed-round';
+      id: string;
+      seconds: number;
+      statements: { text: string; isTrue: boolean }[];
     };
 
 export interface Lesson {
@@ -115,8 +154,37 @@ export interface Medal {
 }
 
 export interface Avatar {
-  base: 'valko';
+  base: 'valko' | 'custom';
   equippedMedalIds: string[]; // shown on the character
+  /** Custom pixel character (Focus-Town-like creator). Part ids from lib/learn/avatar. */
+  look?: AvatarLook;
+}
+
+export interface AvatarLook {
+  face: string;
+  skin: string;
+  eyes: string;
+  hair: string;
+  hairColor: string;
+  outfit: string;
+  accessory?: string;
+}
+
+/** Cosmetic item bought with coins earned by learning. */
+export interface ShopItem {
+  id: string;
+  slot: 'hair' | 'outfit' | 'accessory' | 'eyes' | 'face';
+  title: string;
+  price: number; // coins
+}
+
+/** A course the user imported from text or a PDF (e.g. copied from Alison). */
+export interface ImportedCourse {
+  slug: string;
+  title: string;
+  source: 'text' | 'pdf';
+  sections: { heading: string; text: string }[];
+  createdAt: string;
 }
 
 export interface Progress {
@@ -126,6 +194,10 @@ export interface Progress {
   coupons: { id: CouponId; redeemedAt?: string }[];
   avatar: Avatar;
   streakDays: number;
+  /** Earned by answering and finishing; spent in the avatar shop. */
+  coins?: number;
+  xp?: number;
+  ownedItemIds?: string[];
 }
 
 /** Client → UI event so the ocean background can react (waves on correct answer). */
