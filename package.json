@@ -17,6 +17,7 @@
     "drizzle-orm": "^0.34.0",
     "framer-motion": "^11.3.19",
     "next": "15.3.0-canary.31",
+    "pdfjs-dist": "4.10.38",
     "postgres": "^3.4.4",
     "react": "19.0.0-rc-45804af1-20241021",
     "react-dom": "19.0.0-rc-45804af1-20241021",
