@@ -1,10 +1,22 @@
-// Curation pipeline: search → hard view gate → comments → transcript relevance
-// → optional LLM rerank → ranked CuratedVideo[].
+// Curation pipeline, research-funnel style:
+//   1 search wide (~200) → 2 popular & liked (~80) → 3 shows the steps (~60)
+//   → 4 structure & substance (~40) → 5 on topic (~20) → 6 Gemini judge / pick (1)
+// The stages are pure functions in funnel.ts; this file does the network work.
 
-import type { CuratedVideo, VideoScore } from '../types';
+import type { CuratedVideo, FunnelStage, JudgeVerdict, Skill, VideoScore } from '../types';
+import { getSampleSkill, SAMPLE_SKILLS } from '../skills';
 import { cached } from './cache';
 import { getCurationConfig } from './config';
-import { llmRerank } from './llm';
+import { demoCandidates } from './fixtures';
+import {
+  type Candidate,
+  combinedScore,
+  type FunnelOptions,
+  funnelSkillOf,
+  runFunnel,
+  statsScore,
+} from './funnel';
+import { judgeVideos } from './llm';
 import { mockCuratedVideos } from './mock';
 import {
   buildScore,
@@ -12,23 +24,22 @@ import {
   concisionScore,
   engagementScore,
   keywordRelevance,
-  looksEnglish,
-  rankVideos,
   sentimentScore,
   viewGateThreshold,
   viewsScore,
 } from './score';
 import {
+  buildWideQueries,
   fetchTranscript,
   getTopComments,
   getVideoDetails,
   getYoutubeApiKey,
-  searchVideoIds,
-  transcriptText,
   type RawComment,
-  type RawVideo,
+  searchWide,
   type TranscriptSegment,
 } from './youtube';
+
+export { isEnglishVideo } from './funnel';
 
 export interface CurationResult {
   skill: string;
@@ -37,41 +48,29 @@ export interface CurationResult {
   mockReason?: string;
   viewGateThreshold: number;
   candidatesConsidered: number;
+  /** True when the Gemini judge (stage 6) scored the finalists. */
   llmReranked: boolean;
   videos: CuratedVideo[];
+  /** "200 → 80 → 60 → 40 → 20 → 1" with reasons. */
+  funnel: FunnelStage[];
+  /** True when `funnel` comes from a demo run on sample data (no YouTube key). */
+  funnelDemo?: boolean;
+  /** Gemini verdicts for the finalists (empty without a key). */
+  judge?: JudgeVerdict[];
+  /** YouTube quota units this run cost (approximate). */
+  quotaUnits?: number;
   /** Descriptions of the top videos (lesson fallback when no transcript). Internal. */
   descriptions?: Record<string, string>;
   generatedAt: string;
 }
 
-interface Working {
-  raw: RawVideo;
-  comments: RawComment[];
-  transcript: TranscriptSegment[] | null;
-  parts: Omit<VideoScore, 'total' | 'passedViewGate'>;
-  passed: boolean;
-  score: VideoScore;
-}
-
 const norm = (s: string) => s.trim().toLowerCase().replace(/\s+/g, ' ');
-
-export function isEnglishVideo(v: RawVideo): boolean {
-  const lang = (v.defaultAudioLanguage ?? v.defaultLanguage ?? '').toLowerCase();
-  if (lang && !lang.startsWith('en') && lang !== 'zxx') return false;
-  return (
-    looksEnglish(v.title) && looksEnglish(`${v.title} ${v.description.slice(0, 300)}`)
-  );
-}
 
 /** Cached English transcript for a video (empty array when unavailable). */
 export function getTranscript(videoId: string): Promise<TranscriptSegment[]> {
   return cached(`transcript:${videoId}`, getCurationConfig().lessonTtlMs, () =>
     fetchTranscript(videoId),
   );
-}
-
-function rescore(w: Working) {
-  w.score = buildScore(w.parts, w.passed, w.raw.durationSec);
 }
 
 function pickTopComments(comments: RawComment[], n = 5): string[] {
@@ -83,8 +82,19 @@ function pickTopComments(comments: RawComment[], n = 5): string[] {
   return chosen.slice(0, n).map((c) => c.text);
 }
 
-function toCurated(w: Working): CuratedVideo {
-  const v = w.raw;
+/** Map a funnel candidate onto the public CuratedVideo/VideoScore contract. */
+export function toCurated(c: Candidate, skill: string, passed: boolean): CuratedVideo {
+  const v = c.raw;
+  const parts: Omit<VideoScore, 'total' | 'passedViewGate'> = {
+    views: viewsScore(v.viewCount),
+    engagement: engagementScore(v.viewCount, v.likeCount, v.commentCount),
+    sentiment: sentimentScore(c.comments),
+    concision: c.stageScores.structure ?? concisionScore(v.durationSec, v.title, v.description),
+    relevance: c.stageScores.topic ?? keywordRelevance(skill, v.title, v.description),
+  };
+  const score = buildScore(parts, passed, v.durationSec);
+  // Total reflects the funnel's combined ranking, not the legacy weights.
+  score.total = combinedScore(c);
   return {
     youtubeId: v.youtubeId,
     title: v.title,
@@ -95,117 +105,99 @@ function toCurated(w: Working): CuratedVideo {
     commentCount: v.commentCount,
     language: 'en',
     thumbnailUrl: v.thumbnailUrl,
-    score: w.score,
-    topComments: pickTopComments(w.comments),
+    score,
+    topComments: pickTopComments(c.comments),
   };
 }
 
-async function runCuration(skill: string): Promise<CurationResult> {
+export function funnelOptions(queries: number): FunnelOptions {
   const cfg = getCurationConfig();
-  const ids = await searchVideoIds(skill);
-  const details = (await getVideoDetails(ids)).filter(
-    (v) =>
-      v.embeddable &&
-      v.durationSec > 0 &&
-      v.durationSec <= cfg.hardMaxDurationSec &&
-      (v.liveBroadcastContent ?? 'none') === 'none' &&
-      isEnglishVideo(v),
-  );
+  return {
+    hardMaxSec: cfg.hardMaxDurationSec,
+    queries,
+    pages: cfg.searchPages,
+    minViews: cfg.minViews,
+    minBuildSec: cfg.minBuildSec,
+    keepPopularity: cfg.keepPopularity,
+    keepSteps: cfg.keepSteps,
+    keepStructure: cfg.keepStructure,
+    keepTopic: cfg.keepTopic,
+    judgeTop: cfg.judgeTop,
+  };
+}
 
-  const threshold = viewGateThreshold(
-    details.map((d) => d.viewCount),
-    {
-      quantile: cfg.viewGateQuantile,
-      medianFactor: cfg.viewGateMedianFactor,
-      floor: cfg.viewGateFloor,
-      ceiling: cfg.viewGateCeiling,
-    },
+async function mapPool<T>(items: T[], size: number, fn: (t: T) => Promise<void>) {
+  let i = 0;
+  await Promise.all(
+    Array.from({ length: Math.min(size, items.length) }, async () => {
+      while (i < items.length) await fn(items[i++]);
+    }),
   );
+}
 
-  const work: Working[] = details.map((raw) => {
-    const w: Working = {
-      raw,
-      comments: [],
-      transcript: null,
-      passed: raw.viewCount >= threshold,
-      parts: {
-        views: viewsScore(raw.viewCount),
-        engagement: engagementScore(raw.viewCount, raw.likeCount, raw.commentCount),
-        sentiment: 50,
-        concision: concisionScore(raw.durationSec, raw.title, raw.description),
-        relevance: keywordRelevance(skill, raw.title, raw.description),
-      },
-      score: undefined as unknown as VideoScore,
-    };
-    rescore(w);
-    return w;
+async function runCuration(title: string, skill?: Skill): Promise<CurationResult> {
+  const cfg = getCurationConfig();
+  const fskill = funnelSkillOf(title, skill);
+  const queries = buildWideQueries(title, skill?.topic?.queries);
+  const { ids, pagesUsed } = await searchWide(queries, cfg.searchPages, cfg.searchPageSize);
+  const details = await getVideoDetails(ids);
+  let commentCalls = 0;
+
+  const out = await runFunnel(details, fskill, funnelOptions(queries.length), {
+    commentFetch: cfg.funnelCommentFetch,
+    attachComments: (cands) =>
+      mapPool(cands, 8, async (c) => {
+        commentCalls++;
+        c.comments = await getTopComments(c.raw.youtubeId, cfg.commentsPerVideo);
+      }),
+    judge: (finalists) =>
+      judgeVideos(
+        title,
+        skill?.project?.goal ?? skill?.description ?? `Learn ${title}`,
+        finalists.map((c) => ({
+          youtubeId: c.raw.youtubeId,
+          title: c.raw.title,
+          channel: c.raw.channel,
+          durationSec: c.raw.durationSec,
+          description: c.raw.description,
+        })),
+      ),
   });
 
-  // Comments only for gated candidates (quota + latency).
-  const forComments = rankVideos(work)
-    .filter((w) => w.passed)
-    .slice(0, cfg.commentCandidates);
-  await Promise.all(
-    forComments.map(async (w) => {
-      w.comments = await getTopComments(w.raw.youtubeId, cfg.commentsPerVideo);
-      w.parts.sentiment = sentimentScore(w.comments);
-      rescore(w);
-    }),
+  const threshold = viewGateThreshold(
+    out.all.map((d) => d.raw.viewCount),
+    { quantile: cfg.viewGateQuantile, medianFactor: cfg.viewGateMedianFactor, floor: cfg.viewGateFloor, ceiling: cfg.viewGateCeiling },
   );
-
-  // Transcript relevance for the leaders.
-  const forTranscript = rankVideos(forComments).slice(0, cfg.transcriptCandidates);
-  await Promise.all(
-    forTranscript.map(async (w) => {
-      w.transcript = await getTranscript(w.raw.youtubeId).catch(() => []);
-      const body = w.transcript.length
-        ? transcriptText(w.transcript)
-        : w.raw.description;
-      w.parts.relevance = keywordRelevance(skill, w.raw.title, body);
-      rescore(w);
-    }),
-  );
-
-  // Optional LLM rerank of the top few.
-  const top = rankVideos(forTranscript).slice(0, cfg.llmRerankTop);
-  const judged = await llmRerank(
-    skill,
-    top.map((w) => ({
-      youtubeId: w.raw.youtubeId,
-      title: w.raw.title,
-      channel: w.raw.channel,
-      durationSec: w.raw.durationSec,
-      description: w.raw.description,
-      comments: w.comments.map((c) => c.text),
-      transcriptExcerpt: w.transcript?.length
-        ? transcriptText(w.transcript)
-        : w.raw.description,
-    })),
-  );
-  for (const j of judged) {
-    const w = top.find((t) => t.raw.youtubeId === j.youtubeId);
-    if (!w) continue;
-    w.parts.sentiment = Math.round(0.5 * w.parts.sentiment + 0.5 * j.commentSentiment);
-    w.parts.relevance = Math.round(0.4 * w.parts.relevance + 0.6 * j.teachesSkill);
-    rescore(w);
-  }
-
-  const ranked = rankVideos(work);
+  const videos = out.ranked.map((c) => toCurated(c, title, out.popular.has(c.raw.youtubeId)));
   return {
-    skill,
+    skill: title,
     source: 'youtube',
     viewGateThreshold: Math.round(threshold),
-    candidatesConsidered: details.length,
-    llmReranked: judged.length > 0,
-    videos: ranked.map(toCurated),
-    descriptions: Object.fromEntries(
-      ranked.slice(0, 5).map((w) => [w.raw.youtubeId, w.raw.description]),
-    ),
+    candidatesConsidered: out.all.length,
+    llmReranked: out.verdicts.length > 0,
+    videos,
+    funnel: out.funnel,
+    judge: out.verdicts,
+    quotaUnits: pagesUsed * 100 + Math.ceil(ids.length / 50) + commentCalls,
+    descriptions: Object.fromEntries(out.ranked.slice(0, 5).map((c) => [c.raw.youtubeId, c.raw.description])),
     generatedAt: new Date().toISOString(),
   };
 }
 
-function mockResult(skill: string, reason: string): CurationResult {
+/** Demo funnel over deterministic sample data, so the UI can explain itself offline. */
+export async function demoFunnel(title: string, skill?: Skill): Promise<FunnelStage[]> {
+  const fskill = funnelSkillOf(title, skill);
+  const { raw, comments } = demoCandidates(title, skill);
+  const queries = buildWideQueries(title, skill?.topic?.queries).length;
+  const out = await runFunnel(raw, fskill, funnelOptions(queries), {
+    attachComments: async (cands) => {
+      for (const c of cands) c.comments = comments[c.raw.youtubeId] ?? [];
+    },
+  });
+  return out.funnel;
+}
+
+async function mockResult(skill: string, reason: string, sk?: Skill): Promise<CurationResult> {
   return {
     skill,
     source: 'mock',
@@ -214,31 +206,45 @@ function mockResult(skill: string, reason: string): CurationResult {
     candidatesConsidered: 0,
     llmReranked: false,
     videos: mockCuratedVideos(),
+    funnel: await demoFunnel(skill, sk).catch(() => []),
+    funnelDemo: true,
     generatedAt: new Date().toISOString(),
   };
 }
 
 /**
- * Ranked videos for a skill (best first; gated videos always before ungated).
+ * Ranked videos for a skill (best first). Pass the catalog Skill (or let it be
+ * looked up by title) to use its topic filter and search phrasings.
  * Without YOUTUBE_API_KEY, or if YouTube fails, returns clearly marked mock data.
  */
-export async function curateSkill(skill: string): Promise<CurationResult> {
+export async function curateSkill(skill: string, catalogSkill?: Skill): Promise<CurationResult> {
   const s = skill.trim();
-  if (!getYoutubeApiKey()) return mockResult(s, 'YOUTUBE_API_KEY is not set');
+  const sk = catalogSkill ?? findSkillByTitle(s);
+  if (!getYoutubeApiKey()) return mockResult(s, 'YOUTUBE_API_KEY is not set', sk);
   try {
     return await cached(
-      `curate:${norm(s)}`,
+      `curate:v2:${norm(s)}:${sk?.slug ?? ''}`,
       getCurationConfig().curateTtlMs,
-      () => runCuration(s),
+      () => runCuration(s, sk),
       (r) => r.videos.length > 0,
     );
   } catch (err) {
-    console.error('[deep-dive] curation failed:', err);
-    return mockResult(s, `YouTube request failed: ${(err as Error).message}`);
+    console.error('[cursito] curation failed:', err);
+    return mockResult(s, `YouTube request failed: ${(err as Error).message}`, sk);
   }
 }
 
-/** Best video: first that passed the view gate, else the top-ranked one. */
+function findSkillByTitle(title: string): Skill | undefined {
+  const t = norm(title);
+  const slug = t.replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+  return SAMPLE_SKILLS.find((k) => norm(k.title) === t) ?? getSampleSkill(slug);
+}
+
+/** Best video: first that passed the popularity gate, else the top-ranked one. */
 export function pickBest(result: CurationResult): CuratedVideo | undefined {
+  // The funnel already ranks its winner first.
+  if (result.source === 'youtube' && result.funnel?.length) return result.videos[0];
   return result.videos.find((v) => v.score.passedViewGate) ?? result.videos[0];
 }
+
+export { statsScore };

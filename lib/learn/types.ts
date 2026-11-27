@@ -18,6 +18,65 @@ export interface Skill {
   /** Target time to learn, in hours (1–72, i.e. 1 day, 3 days max). */
   targetHours: number;
   emoji: string;
+  /**
+   * Optional topic filter for curation (funnel stage 5). Each inner list is an
+   * "any of" group; a video must match at least one term of EVERY group
+   * (title + description + chapters). `forbidden` terms in the title drop it.
+   */
+  topic?: {
+    mustMatch: string[][];
+    forbidden?: string[];
+    /** Search phrasings to use instead of the generic ones. */
+    queries?: string[];
+    /** Query for academic sources (OpenAlex / Semantic Scholar). */
+    sourceQuery?: string;
+    /** "build": the skill is about making something (min. length, steps matter more). */
+    kind?: 'build' | 'knowledge';
+  };
+  /** Build-type skills get a "Your turn" project step after the games. */
+  project?: { goal: string; deliverable: string };
+}
+
+/** One stage of the video/source selection funnel ("200 → 80 → 60 → …"). */
+export interface FunnelStage {
+  stage: number;
+  label: string;
+  /** Plain-English description of the rule applied in this stage. */
+  rule?: string;
+  kept: number;
+  dropped: number;
+  /** A few dropped items with the reason, e.g. '"I built X in 24h" — showcase, no steps'. */
+  examplesDropped: string[];
+}
+
+/** Final Gemini judge: how one learner persona would experience a video. */
+export interface PersonaNote {
+  persona: string;
+  engagement: number; // 0–100: would they keep watching?
+  goalReach: number; // 0–100: would 1–2 videos get them to the course goal?
+  showsSteps: number; // 0–100: does it show real, followable steps?
+  note: string;
+}
+
+export interface JudgeVerdict {
+  youtubeId: string;
+  score: number; // 0–100
+  personas: PersonaNote[];
+  summary: string;
+}
+
+/** A trusted reading source (open-access paper) found for the skill. */
+export interface SourceRef {
+  id: string;
+  title: string;
+  url: string;
+  pdfUrl?: string;
+  year?: number;
+  citations?: number;
+  venue?: string;
+  origin: 'openalex' | 'semanticscholar';
+  /** Short abstract excerpt used as grounding material. */
+  abstract?: string;
 }
 
 /** Score breakdown produced by the curation engine (0–100 each). */
@@ -53,6 +112,8 @@ export type Question =
       options: string[];
       answerIndex: number;
       atSec?: number; // checkpoint inside the video
+      /** Why the answer is right (shown after answering). */
+      explanation?: string;
     }
   | {
       kind: 'fill-blank';
@@ -60,6 +121,7 @@ export type Question =
       sentence: string; // use "___" for the blank
       answer: string;
       atSec?: number;
+      explanation?: string;
     }
   | {
       kind: 'match-pairs';
@@ -89,6 +151,16 @@ export interface Lesson {
   checkpoints: Question[]; // shown while watching (atSec set)
   practice: Question[]; // games after the video
   podcastScript?: string; // short audio recap
+  /** How the video was picked (funnel stages, optional). */
+  funnel?: FunnelStage[];
+  /** True when the funnel ran on demo data (no YouTube key). */
+  funnelDemo?: boolean;
+  /** Gemini judge verdict for the chosen video, when available. */
+  judge?: JudgeVerdict;
+  /** Trusted sources to read deeper (open-access papers). */
+  sources?: SourceRef[];
+  /** Tips for the "Your turn" project step, grounded in video + sources. */
+  projectTips?: string[];
 }
 
 /** Never graded with a score shown as a judgment – only "evaluated". */
