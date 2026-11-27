@@ -5,7 +5,7 @@
 
 import type { CuratedVideo, FunnelStage, JudgeVerdict, Skill, VideoScore } from '../types';
 import { getSampleSkill, SAMPLE_SKILLS } from '../skills';
-import { cached } from './cache';
+import { cached, getLearnCache } from './cache';
 import { getCurationConfig } from './config';
 import { demoCandidates } from './fixtures';
 import {
@@ -14,6 +14,7 @@ import {
   type FunnelOptions,
   funnelSkillOf,
   runFunnel,
+  stageFinal,
   statsScore,
 } from './funnel';
 import { judgeVideos } from './llm';
@@ -135,7 +136,11 @@ async function mapPool<T>(items: T[], size: number, fn: (t: T) => Promise<void>)
   );
 }
 
-async function runCuration(title: string, skill?: Skill): Promise<CurationResult> {
+async function runCuration(
+  title: string,
+  skill?: Skill,
+  cacheKey?: string,
+): Promise<CurationResult> {
   const cfg = getCurationConfig();
   const fskill = funnelSkillOf(title, skill);
   const queries = buildWideQueries(title, skill?.topic?.queries);
@@ -150,18 +155,8 @@ async function runCuration(title: string, skill?: Skill): Promise<CurationResult
         commentCalls++;
         c.comments = await getTopComments(c.raw.youtubeId, cfg.commentsPerVideo);
       }),
-    judge: (finalists) =>
-      judgeVideos(
-        title,
-        skill?.project?.goal ?? skill?.description ?? `Learn ${title}`,
-        finalists.map((c) => ({
-          youtubeId: c.raw.youtubeId,
-          title: c.raw.title,
-          channel: c.raw.channel,
-          durationSec: c.raw.durationSec,
-          description: c.raw.description,
-        })),
-      ),
+    // Stage 6 (Gemini watching videos) takes minutes: it runs in the
+    // background after we answer — see scheduleJudge below.
   });
 
   const threshold = viewGateThreshold(
@@ -169,7 +164,7 @@ async function runCuration(title: string, skill?: Skill): Promise<CurationResult
     { quantile: cfg.viewGateQuantile, medianFactor: cfg.viewGateMedianFactor, floor: cfg.viewGateFloor, ceiling: cfg.viewGateCeiling },
   );
   const videos = out.ranked.map((c) => toCurated(c, title, out.popular.has(c.raw.youtubeId)));
-  return {
+  const result: CurationResult = {
     skill: title,
     source: 'youtube',
     viewGateThreshold: Math.round(threshold),
@@ -182,6 +177,65 @@ async function runCuration(title: string, skill?: Skill): Promise<CurationResult
     descriptions: Object.fromEntries(out.ranked.slice(0, 5).map((c) => [c.raw.youtubeId, c.raw.description])),
     generatedAt: new Date().toISOString(),
   };
+  if (cacheKey) scheduleJudge(cacheKey, title, skill, out, result);
+  return result;
+}
+
+const judging = new Set<string>();
+
+/**
+ * Background stage 6: Gemini watches the finalists, then the cached curation
+ * is replaced with the judged ranking. The next lesson request picks the new
+ * winner (lesson cache keys include the video id, so it rebuilds by itself).
+ */
+function scheduleJudge(
+  cacheKey: string,
+  title: string,
+  skill: Skill | undefined,
+  out: Awaited<ReturnType<typeof runFunnel>>,
+  fast: CurationResult,
+) {
+  if (judging.has(cacheKey)) return;
+  const cfg = getCurationConfig();
+  const topicKept = out.funnel.find((f) => f.stage === 5)?.kept ?? 0;
+  const s5 = out.ranked.slice(0, topicKept);
+  const finalists = s5.slice(0, cfg.judgeTop);
+  if (finalists.length < 2) return;
+  judging.add(cacheKey);
+  void (async () => {
+    try {
+      const verdicts = await judgeVideos(
+        title,
+        skill?.project?.goal ?? skill?.description ?? `Learn ${title}`,
+        finalists.map((c) => ({
+          youtubeId: c.raw.youtubeId,
+          title: c.raw.title,
+          channel: c.raw.channel,
+          durationSec: c.raw.durationSec,
+          description: c.raw.description,
+        })),
+      );
+      if (!verdicts.length) return;
+      const s6 = stageFinal(s5, verdicts, cfg.judgeTop);
+      const inFinal = new Set(s6.ranked);
+      const ranked = [...s6.ranked, ...out.ranked.filter((c) => !inFinal.has(c))];
+      const judged: CurationResult = {
+        ...fast,
+        llmReranked: true,
+        videos: ranked.map((c) => toCurated(c, title, out.popular.has(c.raw.youtubeId))),
+        funnel: fast.funnel?.map((f) => (f.stage === 6 ? s6.record : f)),
+        judge: verdicts,
+        descriptions: Object.fromEntries(ranked.slice(0, 5).map((c) => [c.raw.youtubeId, c.raw.description])),
+        generatedAt: new Date().toISOString(),
+      };
+      await getLearnCache().set(cacheKey, judged, cfg.curateTtlMs);
+      console.log(`[cursito] judge picked ${judged.videos[0]?.youtubeId} for "${title}"`);
+    } catch (err) {
+      console.warn('[cursito] background judge failed:', (err as Error).message);
+    } finally {
+      judging.delete(cacheKey);
+    }
+  })();
 }
 
 /** Demo funnel over deterministic sample data, so the UI can explain itself offline. */
@@ -222,10 +276,11 @@ export async function curateSkill(skill: string, catalogSkill?: Skill): Promise<
   const sk = catalogSkill ?? findSkillByTitle(s);
   if (!getYoutubeApiKey()) return mockResult(s, 'YOUTUBE_API_KEY is not set', sk);
   try {
+    const key = `curate:v2:${norm(s)}:${sk?.slug ?? ''}`;
     return await cached(
-      `curate:v2:${norm(s)}:${sk?.slug ?? ''}`,
+      key,
       getCurationConfig().curateTtlMs,
-      () => runCuration(s, sk),
+      () => runCuration(s, sk, key),
       (r) => r.videos.length > 0,
     );
   } catch (err) {
