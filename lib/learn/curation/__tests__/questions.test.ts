@@ -59,7 +59,8 @@ const video = { ...mockCuratedVideos()[0], durationSec: 660, title: 'Build an ap
     // options must not give the answer away with sequence words
     assert.ok(!q.options.some((o) => /^(first|then|next|finally)\b/i.test(o)), q.options.join(' | '));
   }
-  assert.ok(checkpoints.every((q, i) => i === 0 || (q.atSec ?? 0) >= (checkpoints[i - 1].atSec ?? 0)), 'sorted by time');
+  const at = (q: (typeof checkpoints)[number]) => ('atSec' in q ? (q.atSec ?? 0) : 0);
+  assert.ok(checkpoints.every((q, i) => i === 0 || at(q) >= at(checkpoints[i - 1])), 'sorted by time');
   const prompts = checkpoints.map((q) => (q.kind === 'multiple-choice' ? q.prompt : ''));
   assert.ok(prompts.some((p) => p.startsWith('Scenario:')), 'has an application scenario');
   assert.ok(prompts.some((p) => p.startsWith('Why does')), 'has a why question');
