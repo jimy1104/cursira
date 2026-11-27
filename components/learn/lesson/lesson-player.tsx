@@ -7,7 +7,7 @@ import { emitOcean } from '@/lib/learn/ocean-events';
 import { getSampleSkill } from '@/lib/learn/skills';
 import type { Attempt, Lesson, Question, Skill } from '@/lib/learn/types';
 import { DoneStep } from './done-step';
-import { GlassCard } from './glass';
+import { GlassCard, PrimaryButton } from './glass';
 import { PodcastStep } from './podcast-step';
 import { PracticeStep } from './practice-step';
 import { ProjectStep } from './project-step';
@@ -37,6 +37,7 @@ function titleFromSlug(slug: string) {
 
 type LoadState =
   | { status: 'loading' }
+  | { status: 'error' }
   | { status: 'ready'; lesson: Lesson; isSample: boolean };
 
 export function LessonPlayer({
@@ -48,12 +49,15 @@ export function LessonPlayer({
 }) {
   const title = titleProp || titleFromSlug(slug);
   const [load, setLoad] = useState<LoadState>({ status: 'loading' });
+  const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
+    void attempt; // re-run on retry
+    setLoad({ status: 'loading' });
     let cancelled = false;
     const ctrl = new AbortController();
-    // Curation can be slow; give up after a minute and use the sample.
-    const timeout = window.setTimeout(() => ctrl.abort(), 60_000);
+    // Picking a video can take a while the first time (then it's cached).
+    const timeout = window.setTimeout(() => ctrl.abort(), 150_000);
     const params = new URLSearchParams({ slug, title });
     fetch(`/api/lesson?${params}`, { signal: ctrl.signal })
       .then(async (res) => {
@@ -67,12 +71,7 @@ export function LessonPlayer({
         if (!cancelled) setLoad({ status: 'ready', lesson, isSample: false });
       })
       .catch(() => {
-        if (cancelled) return;
-        setLoad({
-          status: 'ready',
-          lesson: { ...sampleLesson, skillSlug: slug },
-          isSample: true,
-        });
+        if (!cancelled) setLoad({ status: 'error' });
       })
       .finally(() => window.clearTimeout(timeout));
     return () => {
@@ -80,7 +79,7 @@ export function LessonPlayer({
       window.clearTimeout(timeout);
       ctrl.abort();
     };
-  }, [slug, title]);
+  }, [slug, title, attempt]);
 
   return (
     <div className="mx-auto flex w-full max-w-3xl flex-col gap-4 px-4 pb-16 pt-4 sm:pt-8">
@@ -104,6 +103,34 @@ export function LessonPlayer({
 
       {load.status === 'loading' ? (
         <LoadingCard />
+      ) : load.status === 'error' ? (
+        <GlassCard className="flex flex-col items-center gap-4 py-10 text-center">
+          <p className="text-lg font-semibold">
+            The video search is taking too long.
+          </p>
+          <p className="max-w-sm text-sm text-white/70">
+            Try again — once a skill has been found it loads instantly. Or
+            start with our sample CPR lesson.
+          </p>
+          <div className="flex flex-wrap justify-center gap-3">
+            <PrimaryButton onClick={() => setAttempt((a) => a + 1)}>
+              Try again
+            </PrimaryButton>
+            <button
+              type="button"
+              className="rounded-full border border-white/25 px-5 py-2 text-sm font-semibold text-white/90 hover:bg-white/10"
+              onClick={() =>
+                setLoad({
+                  status: 'ready',
+                  lesson: { ...sampleLesson, skillSlug: slug },
+                  isSample: true,
+                })
+              }
+            >
+              Use the sample lesson
+            </button>
+          </div>
+        </GlassCard>
       ) : (
         <LessonFlow
           key={load.lesson.video.youtubeId}
@@ -242,7 +269,8 @@ function LoadingCard() {
       <p className="text-lg font-semibold">Diving for the best video…</p>
       <p className="max-w-sm text-sm text-white/70">
         We are checking views, comments and length to pick the clearest
-        explanation, then building your games.
+        explanation, then building your games. The first time can take up to a
+        minute.
       </p>
     </GlassCard>
   );
