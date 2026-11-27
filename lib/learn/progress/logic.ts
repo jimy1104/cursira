@@ -98,6 +98,15 @@ function addMedals(
   return { record: { ...record, medals: [...record.medals, ...added] }, added };
 }
 
+/** Award arbitrary medals (no duplicates). */
+export function awardMedals(
+  record: ProgressRecord,
+  medals: Medal[],
+): { record: ProgressRecord; newMedals: Medal[] } {
+  const { record: next, added } = addMedals(record, medals);
+  return { record: next, newMedals: added };
+}
+
 export interface CompleteSkillInput {
   skillSlug: string;
   attempts: Attempt[];

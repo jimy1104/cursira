@@ -33,7 +33,7 @@ export function archetypes(): Archetype[] {
   return [
     {
       weight: 14,
-      title: (s, n) => `${['Part ' + (1 + (n % 3)) + ':', 'Beginner', 'Weekend', 'Real project', 'Easy'][n % 5]} ${s} – step by step tutorial`,
+      title: (s, n) => `${[`Part ${1 + (n % 3)}:`, 'Beginner', 'Weekend', 'Real project', 'Easy'][n % 5]} ${s} – step by step tutorial`,
       desc: (s) => `In this tutorial you'll learn ${s} step by step. Follow along!\n${CHAPTERS}\nSource code: https://github.com/example/demo`,
       dur: [600, 1800],
       views: [4.6, 6.3],

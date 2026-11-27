@@ -384,7 +384,10 @@ export function deterministicQuestions(
       .find((x) => chosen.every((y) => Math.abs(y.atSec - x.atSec) >= 30));
     if (c) chosen.push(c);
   }
-  if (chosen.length < 2) for (const c of cands) if (chosen.length < 2 && !chosen.includes(c)) chosen.push(c);
+  for (const c of cands) {
+    if (chosen.length >= 2) break;
+    if (!chosen.includes(c)) chosen.push(c);
+  }
   chosen.sort((a, b) => a.atSec - b.atSec);
   const checkpoints = chosen.map((c, i) => c.build(`${slug}-cp-${i + 1}`, pauseAt(c.atSec)));
 

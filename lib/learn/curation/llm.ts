@@ -48,7 +48,7 @@ export const YOUTUBE_URL_PATTERNS = [
 export function withYoutubeUrls<T extends object>(model: T): T {
   const base = (model as { supportedUrls?: unknown }).supportedUrls;
   const merged = Promise.resolve(base as Record<string, RegExp[]> | PromiseLike<Record<string, RegExp[]>> | undefined).then(
-    (b) => ({ ...(b ?? {}), 'video/*': [...((b ?? {})['video/*'] ?? []), ...YOUTUBE_URL_PATTERNS] }),
+    (b) => ({ ...(b ?? {}), 'video/*': [...(b?.['video/*'] ?? []), ...YOUTUBE_URL_PATTERNS] }),
   );
   return Object.create(model, { supportedUrls: { get: () => merged } }) as T;
 }
@@ -170,9 +170,7 @@ export async function judgeVideos(
               {
                 type: 'text',
                 text:
-                  `Course: ${skill}\nCourse goal: ${goal}\nVideo: "${c.title}" by ${c.channel} (${Math.round(c.durationSec / 60)} min).\n\n` +
-                  `Learners:\n${PERSONAS.map((p) => `- ${p}`).join('\n')}\n\n` +
-                  'For each learner: would they stay engaged, would they reach the course goal with 1–2 videos, does it show real steps?',
+                  `Course: ${skill}\nCourse goal: ${goal}\nVideo: "${c.title}" by ${c.channel} (${Math.round(c.durationSec / 60)} min).\n\nLearners:\n${PERSONAS.map((p) => `- ${p}`).join('\n')}\n\nFor each learner: would they stay engaged, would they reach the course goal with 1–2 videos, does it show real steps?`,
               },
             ],
           },

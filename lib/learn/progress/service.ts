@@ -1,8 +1,9 @@
 import 'server-only';
 
 import type { CouponId, Medal } from '../types';
-import { COUPONS, couponCredits, type ProgressSnapshot } from './catalog';
+import { COUPONS, couponCredits, MILESTONE_MEDALS, type ProgressSnapshot } from './catalog';
 import {
+  awardMedals,
   type CompleteSkillInput,
   completeSkill,
   equipMedals,
@@ -93,5 +94,13 @@ export async function recordDuel(userId: string, won: boolean) {
       record: next,
       result: { winStreak: next.duelWinStreak, wins: next.duelWins, newMedals },
     };
+  });
+}
+
+/** "Your turn" project submitted: first-project medal (once). */
+export async function awardProjectMedal(userId: string): Promise<Medal[]> {
+  return withUser(userId, async (record) => {
+    const { record: next, newMedals } = awardMedals(record, [MILESTONE_MEDALS.firstProject]);
+    return { record: next, result: newMedals };
   });
 }
