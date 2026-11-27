@@ -1,28 +1,26 @@
 import { z } from 'zod';
 import { resolveLearnerId } from '@/lib/learn/progress/identity';
-import { RewardError } from '@/lib/learn/progress/logic';
-import { equip } from '@/lib/learn/progress/service';
+import { equip, equipShopItem } from '@/lib/learn/progress/service';
+import { badRequest, respond } from '../_respond';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
-const bodySchema = z.object({
-  equippedMedalIds: z.array(z.string().max(200)).max(20),
-});
+const bodySchema = z.union([
+  /** Replaces the medals pinned on the character (order = slot order). */
+  z.object({ equippedMedalIds: z.array(z.string().max(200)).max(20) }),
+  /** Put on / take off an owned outfit or accessory. */
+  z.object({ itemId: z.string().min(1).max(60), equipped: z.boolean() }),
+]);
 
-/** Replaces the medals pinned on Valko (order = slot order). */
 export async function POST(request: Request) {
   const parsed = bodySchema.safeParse(await request.json().catch(() => null));
-  if (!parsed.success) {
-    return Response.json({ error: 'Invalid body' }, { status: 400 });
-  }
+  if (!parsed.success) return badRequest(parsed.error.issues);
   const { userId } = await resolveLearnerId();
-  try {
-    return Response.json(await equip(userId, parsed.data.equippedMedalIds));
-  } catch (error) {
-    if (error instanceof RewardError) {
-      return Response.json({ error: error.message }, { status: error.status });
-    }
-    throw error;
-  }
+  const body = parsed.data;
+  return respond(() =>
+    'itemId' in body
+      ? equipShopItem(userId, body.itemId, body.equipped)
+      : equip(userId, body.equippedMedalIds),
+  );
 }

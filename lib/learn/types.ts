@@ -130,3 +130,71 @@ export interface Progress {
 
 /** Client → UI event so the ocean background can react (waves on correct answer). */
 export type OceanEvent = 'correct' | 'wrong' | 'complete' | 'idle';
+
+// ---- profile-v2 ----
+// Character creator, room styling and the coin/XP economy. Interfaces below
+// merge into Avatar/Progress above (declaration merging), all optional so
+// older records and other agents' code keep compiling.
+
+export type FaceShape = 'round' | 'soft' | 'oval' | 'heart' | 'square' | 'chubby';
+export type MouthStyle = 'smile' | 'cat' | 'open' | 'o' | 'fang' | 'flat' | 'grin' | 'tongue';
+export type EyeStyle =
+  | 'dot'
+  | 'sparkle'
+  | 'happy'
+  | 'sleepy'
+  | 'wink'
+  | 'cat'
+  | 'star'
+  | 'round'
+  | 'determined';
+export type HairStyle = string; // ids from lib/learn/avatar/catalog.ts
+export type AvatarItemSlot = 'head' | 'ears' | 'face' | 'clip' | 'neck';
+
+/** Everything needed to draw the pixel character. Colors are #rrggbb. */
+export interface AvatarLook {
+  face: FaceShape;
+  mouth: MouthStyle;
+  skin: string;
+  blush: boolean;
+  eyes: EyeStyle;
+  eyeColor: string;
+  hair: HairStyle;
+  hairColor: string;
+  outfit: string;
+  outfitColor: string;
+  /** Equipped accessory ids, at most one per slot. */
+  items: string[];
+}
+
+export type RoomTheme = 'reef' | 'bedroom' | 'space' | 'library';
+
+/** Background behind the character on /profile. */
+export interface RoomStyle {
+  mode: 'solid' | 'gradient' | 'theme';
+  color: string;
+  color2: string;
+  theme: RoomTheme;
+}
+
+export interface Avatar {
+  look?: AvatarLook;
+}
+
+export interface Progress {
+  displayName?: string;
+  coins?: number;
+  xp?: number;
+  ownedItemIds?: string[];
+  room?: RoomStyle;
+  recentColors?: string[];
+}
+
+/** What one reward call earned (returned by POST /api/progress/reward). */
+export interface RewardGrant {
+  coins: number;
+  xp: number;
+  streakBonus: number;
+  levelBefore: number;
+  levelAfter: number;
+}

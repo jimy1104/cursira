@@ -45,7 +45,7 @@ export function MedalShelf({
       <div className="mb-3 flex items-baseline justify-between gap-2">
         <h2 className="text-lg font-bold tracking-tight">Medal shelf</h2>
         <span className="text-xs text-white/70">
-          {medals.length} earned · drag or tap to pin on Valko
+          {medals.length} earned · drag or tap to pin on your buddy
         </span>
       </div>
 
@@ -79,7 +79,7 @@ export function MedalShelf({
                         : 'hover:bg-white/10'
                     }`}
                     aria-pressed={isEquipped}
-                    title={isEquipped ? 'Pinned on Valko — tap to unequip' : 'Tap to pin on Valko'}
+                    title={isEquipped ? 'Pinned on your buddy — tap to unequip' : 'Tap to pin on your buddy'}
                   >
                     <MedalBadge medal={medal} size={54} glow={isSelected} />
                     <span className="line-clamp-2 text-[11px] font-semibold leading-tight">

@@ -1,6 +1,15 @@
 import 'server-only';
 
-import type { CouponId, Medal } from '../types';
+import type { CouponId, Medal, RewardGrant } from '../types';
+import {
+  buyItem,
+  equipItem,
+  levelFromXp,
+  type ProfilePatch,
+  rewardAnswer,
+  rewardComplete,
+  updateProfile,
+} from './economy';
 import { COUPONS, couponCredits, type ProgressSnapshot } from './catalog';
 import {
   type CompleteSkillInput,
@@ -46,6 +55,7 @@ export function snapshot(
   const progress = { ...toPublic(record), streakDays: liveStreak(record) };
   return {
     progress,
+    level: levelFromXp(record.xp),
     credits: couponCredits(record),
     coupons: COUPONS,
     duel: { wins: record.duelWins, winStreak: record.duelWinStreak },
@@ -67,8 +77,9 @@ export async function markSkillComplete(
     .recordAttempts(userId, input.skillSlug, input.attempts)
     .catch((e) => console.warn('[learn/progress] attempts not saved', e));
   return withUser(userId, async (record) => {
-    const { record: next, newMedals } = completeSkill(record, input);
-    return { record: next, result: snapshot(next, newMedals) };
+    const { record: done, newMedals } = completeSkill(record, input);
+    const { record: next, grant } = rewardComplete(done, input.skillSlug);
+    return { record: next, result: { ...snapshot(next, newMedals), reward: grant } };
   });
 }
 
@@ -93,5 +104,43 @@ export async function recordDuel(userId: string, won: boolean) {
       record: next,
       result: { winStreak: next.duelWinStreak, wins: next.duelWins, newMedals },
     };
+  });
+}
+
+// ---- profile-v2 ----
+
+export async function reward(
+  userId: string,
+  kind: 'answer' | 'complete',
+  skillSlug: string,
+): Promise<ReturnType<typeof snapshot> & { reward: RewardGrant }> {
+  return withUser(userId, async (record) => {
+    const { record: next, grant } =
+      kind === 'answer'
+        ? rewardAnswer(record, skillSlug)
+        : rewardComplete(record, skillSlug);
+    return { record: next, result: { ...snapshot(next), reward: grant } };
+  });
+}
+
+export async function buy(userId: string, itemId: string, equipNow = true) {
+  return withUser(userId, async (record) => {
+    let next = buyItem(record, itemId);
+    if (equipNow) next = equipItem(next, itemId, true);
+    return { record: next, result: snapshot(next) };
+  });
+}
+
+export async function equipShopItem(userId: string, itemId: string, equipped: boolean) {
+  return withUser(userId, async (record) => {
+    const next = equipItem(record, itemId, equipped);
+    return { record: next, result: snapshot(next) };
+  });
+}
+
+export async function editProfile(userId: string, patch: ProfilePatch) {
+  return withUser(userId, async (record) => {
+    const next = updateProfile(record, patch);
+    return { record: next, result: snapshot(next) };
   });
 }

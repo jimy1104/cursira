@@ -89,4 +89,7 @@ export interface ProgressSnapshot {
   credits: { earned: number; spent: number; available: number };
   coupons: Coupon[];
   newMedals?: Medal[];
+  /** profile-v2: level derived from progress.xp. */
+  level?: { level: number; xpInto: number; xpNeeded: number };
+  reward?: import('../types').RewardGrant;
 }

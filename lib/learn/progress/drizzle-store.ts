@@ -19,6 +19,10 @@ export class DrizzleProgressStore implements ProgressStore {
   /** Fails fast if the DB or the LearnProgress table is missing. */
   async ping() {
     await this.db.execute(sql`select 1 from "LearnProgress" limit 1`);
+    // profile-v2 column; idempotent so older databases upgrade themselves.
+    await this.db.execute(
+      sql`alter table "LearnProgress" add column if not exists "profile" jsonb default '{}'::jsonb not null`,
+    );
   }
 
   async get(userId: string): Promise<ProgressRecord | null> {
@@ -28,11 +32,17 @@ export class DrizzleProgressStore implements ProgressStore {
       .where(eq(learnProgress.userId, userId))
       .limit(1);
     if (!row) return null;
+    const profile = row.profile ?? {};
     return normalize(userId, {
+      ...profile,
       completedSkills: row.completedSkills,
       medals: row.medals,
       coupons: row.coupons,
-      avatar: { base: 'valko', equippedMedalIds: row.equippedMedalIds },
+      avatar: {
+        base: 'valko',
+        equippedMedalIds: row.equippedMedalIds,
+        ...(profile.look ? { look: profile.look } : {}),
+      },
       streakDays: row.streakDays,
       lastActiveDay: row.lastActiveDay,
       duelWins: row.duelWins,
@@ -51,6 +61,17 @@ export class DrizzleProgressStore implements ProgressStore {
       lastActiveDay: record.lastActiveDay,
       duelWins: record.duelWins,
       duelWinStreak: record.duelWinStreak,
+      profile: {
+        displayName: record.displayName,
+        look: record.avatar.look,
+        room: record.room,
+        recentColors: record.recentColors,
+        coins: record.coins,
+        xp: record.xp,
+        ownedItemIds: record.ownedItemIds,
+        rewardedSkills: record.rewardedSkills,
+        answerLog: record.answerLog,
+      },
       updatedAt: new Date(),
     };
     const { userId: _id, ...update } = values;
