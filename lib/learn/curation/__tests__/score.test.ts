@@ -1,6 +1,7 @@
 // Run: npx tsx lib/learn/curation/__tests__/score.test.ts
 import assert from 'node:assert/strict';
 import {
+  audienceMismatchFactor,
   buildScore,
   commentPolarity,
   concisionScore,
@@ -8,6 +9,7 @@ import {
   engagementScore,
   keywordRelevance,
   looksEnglish,
+  metaVideoFactor,
   parseIsoDuration,
   quantile,
   rankVideos,
@@ -227,3 +229,18 @@ async function test(name: string, fn: () => void | Promise<void>) {
   console.error(e);
   process.exit(1);
 });
+
+// --- relevance: audience mismatch & meta videos ---
+{
+  const body = 'In this video we explain step by step how to perform the Heimlich maneuver.';
+  const human = keywordRelevance('Heimlich Maneuver', 'How to do the Heimlich Maneuver', body);
+  const dog = keywordRelevance('Heimlich Maneuver', 'Heimlich Maneuver for Dogs', body);
+  assert.ok(dog < 25 && human > dog * 2, `dog video should sink (${dog} vs ${human})`);
+  assert.equal(audienceMismatchFactor('Infant CPR', 'Infant CPR (Basic Life Support)'), 1);
+  assert.equal(audienceMismatchFactor('CPR Basics', 'Infant CPR (Basic Life Support)'), 0.2);
+  assert.equal(metaVideoFactor('How I Would Learn Python FAST (if I could start over)'), 0.4);
+  assert.equal(metaVideoFactor('How to Learn Python FAST with ChatGPT?'), 0.4);
+  assert.equal(metaVideoFactor('Python Tutorial for Beginners - Learn Python in 1 Hour'), 1);
+  assert.equal(metaVideoFactor('Python in 100 Seconds'), 1);
+  console.log('relevance penalties ok');
+}

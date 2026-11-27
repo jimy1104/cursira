@@ -273,9 +273,36 @@ export function keywordRelevance(
   const teachingHits = (body.match(TEACHING) ?? []).length;
   const teaching = clamp((teachingHits / Math.max(1, body.length / 1500)) * 20);
 
-  const s =
-    45 * titleCov + 25 * bodyCov + 0.2 * density + 0.1 * teaching;
+  let s = 45 * titleCov + 25 * bodyCov + 0.2 * density + 0.1 * teaching;
+  s *= audienceMismatchFactor(skill, title);
+  s *= metaVideoFactor(title);
   return round(clamp(s));
+}
+
+/**
+ * Narrower audience than asked ("CPR" → "Infant CPR", "Heimlich" → "for Dogs"):
+ * the video teaches a different variant of the skill. Strong penalty unless the
+ * skill itself names that audience.
+ */
+const AUDIENCE: [RegExp, RegExp][] = [
+  [/\b(dogs?|pupp(y|ies)|cats?|kittens?|pets?|horses?|animals?|veterinar\w*)\b/i, /\b(dog|pupp|cat|kitten|pet|horse|animal|vet)/i],
+  [/\b(infants?|bab(y|ies)|newborns?|toddlers?|child(ren)?|kids?|pediatric|paediatric)\b/i, /\b(infant|bab|newborn|toddler|child|kid|pediatric|paediatric)/i],
+  [/\b(pregnan\w*|elderly|seniors?)\b/i, /\b(pregnan|elder|senior)/i],
+];
+
+export function audienceMismatchFactor(skill: string, title: string): number {
+  for (const [inTitle, inSkill] of AUDIENCE) {
+    if (inTitle.test(title) && !inSkill.test(skill)) return 0.2;
+  }
+  return 1;
+}
+
+/** "How I would learn X", roadmaps, "learn X with ChatGPT": about learning, not teaching. */
+const META =
+  /\b(how (i|to|you) (would |should |can )?(learn|start learning)|roadmap|best way to learn|learn .{0,30}(with|using) (chat ?gpt|ai)|(should|why) you (learn|need to learn)|need to learn .{0,20}right now|tips (for|to) learn(ing)?|study (plan|routine)|i learned .{0,30} in \d+)/i;
+
+export function metaVideoFactor(title: string): number {
+  return META.test(title) ? 0.4 : 1;
 }
 
 /* ------------------------------------------------------------------ */
