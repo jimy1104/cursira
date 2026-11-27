@@ -14,7 +14,7 @@ export async function getLearnModel(): Promise<LanguageModel | null> {
   if (!process.env.GOOGLE_GENERATIVE_AI_API_KEY) return null;
   try {
     const { google } = await import('@ai-sdk/google');
-    return google(process.env.DEEPDIVE_MODEL || 'gemini-2.5-flash');
+    return google(process.env.DEEPDIVE_MODEL || 'gemini-3.8-flash');
   } catch (err) {
     console.warn('[deep-dive] Gemini unavailable:', err);
     return null;

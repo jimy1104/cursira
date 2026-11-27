@@ -109,7 +109,7 @@ az webapp config appsettings set -g $RG -n $APP --settings \
 | Variable | Obligatoria | Para qué sirve |
 | --- | --- | --- |
 | `YOUTUBE_API_KEY` | Sí | Búsqueda y curación de vídeos (YouTube Data API v3). Sin ella se muestra una lección de ejemplo. |
-| `GOOGLE_GENERATIVE_AI_API_KEY` | No | Clave gratuita de Gemini (aistudio.google.com/apikey). Mejora la elección de videos y escribe las preguntas con IA. `DEEPDIVE_MODEL` cambia el modelo (por defecto `gemini-2.5-flash`). |
+| `GOOGLE_GENERATIVE_AI_API_KEY` | No | Clave gratuita de Gemini (aistudio.google.com/apikey). Mejora la elección de videos y escribe las preguntas con IA. `DEEPDIVE_MODEL` cambia el modelo (por defecto `gemini-3.8-flash`). |
 | `POSTGRES_URL` | No | Tablas de progreso `LearnProgress` / `LearnAttempt`. Sin ella el progreso se guarda en un archivo JSON (usa `LEARN_DATA_DIR=/home/data`). |
 | `LEARN_DATA_DIR` | No | Carpeta del almacén JSON de respaldo. En App Service usa `/home/data` (persistente). |
 | `LEARN_PROGRESS_STORE` | No | `file` fuerza el almacén JSON aunque exista `POSTGRES_URL`. |
