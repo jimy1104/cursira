@@ -104,7 +104,8 @@ export function BubbleChoice({
               whileHover={revealed ? undefined : { scale: 1.04 }}
               whileTap={revealed ? undefined : { scale: 0.9 }}
               className={cx(
-                'relative min-h-14 overflow-hidden rounded-full border bg-gradient-to-br px-5 py-3 text-left text-sm font-medium shadow-[inset_0_2px_12px_rgba(255,255,255,0.35)] sm:text-base',
+                'relative min-h-14 min-w-0 overflow-hidden break-words border bg-gradient-to-br px-5 py-3 text-left text-sm font-medium shadow-[inset_0_2px_12px_rgba(255,255,255,0.35)] sm:text-base',
+                option.length > 45 ? 'rounded-3xl' : 'rounded-full',
                 BUBBLE_TINTS[i % BUBBLE_TINTS.length],
                 revealed && isAnswer
                   ? 'border-emerald-300 ring-2 ring-emerald-300/70'

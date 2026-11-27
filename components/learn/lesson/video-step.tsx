@@ -165,7 +165,7 @@ export function VideoStep({
     <div className="flex flex-col gap-4">
       <GlassCard className="p-2 sm:p-3">
         {/* Video and overlay share one grid cell so the overlay can grow on phones. */}
-        <div className="grid overflow-hidden rounded-2xl bg-black/60 [&>*]:[grid-area:1/1]">
+        <div className="grid grid-cols-[minmax(0,1fr)] overflow-hidden rounded-2xl bg-black/60 [&>*]:[grid-area:1/1]">
           <div className="relative aspect-video w-full">
             <div
               ref={hostRef}

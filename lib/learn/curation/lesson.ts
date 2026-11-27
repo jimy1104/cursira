@@ -474,7 +474,7 @@ export function deterministicQuestions(
 export function projectTipsFor(points: TimedPoint[], sources: SourceRef[] = [], max = 5): string[] {
   const tips: string[] = [];
   const steps = points.filter((p) => isStepSentence(p.text)).slice(0, 2);
-  for (const p of steps.length ? steps : points.slice(0, 2)) tips.push(`From the video (${fmtTime(p.atSec)}): ${truncate(p.text, 140)}`);
+  for (const p of steps.length ? steps : points.slice(0, 2)) tips.push(`From the video (${fmtTime(p.atSec)}): ${truncate(stripSeq(p.text), 140)}`);
   for (const s of sources.slice(0, 2)) {
     const first = (s.abstract ?? '').split(/(?<=[.!?])\s+/)[0] ?? '';
     tips.push(`Research says (${s.year ?? 'paper'}): ${truncate(first || s.title, 160)}`);

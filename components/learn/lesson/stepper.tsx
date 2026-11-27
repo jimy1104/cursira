@@ -66,7 +66,14 @@ export function Stepper({
                 <span className="relative" aria-hidden>
                   {i < reached && !isCurrent ? '✓' : step.icon}
                 </span>
-                <span className="relative whitespace-nowrap">{step.label}</span>
+                <span
+                  className={cx(
+                    'relative whitespace-nowrap',
+                    steps.length > 4 && !isCurrent && 'sr-only sm:not-sr-only',
+                  )}
+                >
+                  {step.label}
+                </span>
               </button>
             </li>
           );
