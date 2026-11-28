@@ -89,6 +89,73 @@ export function buildQueries(skill: string): string[] {
 
 interface SearchResponse {
   items?: { id?: { videoId?: string } }[];
+  nextPageToken?: string;
+}
+
+/** Phrasings for the wide search (stage 1). Skill-specific ones win. */
+export function buildWideQueries(skill: string, custom?: string[]): string[] {
+  if (custom?.length) return custom;
+  const s = skill.trim();
+  return [
+    `${s} tutorial step by step`,
+    `how to ${s} for beginners`,
+    `${s} explained`,
+    `${s} full guide`,
+  ];
+}
+
+/**
+ * Stage 1 – search wide: spend a page budget (100 quota units per page,
+ * up to 50 results each) across several phrasings, following nextPageToken
+ * when there are fewer phrasings than pages. Returns unique ids in order found.
+ */
+export async function searchWide(
+  queries: string[],
+  pages: number,
+  pageSize: number,
+): Promise<{ ids: string[]; pagesUsed: number }> {
+  const qs = queries.length ? queries : ['tutorial'];
+  const tokens = new Map<string, string | undefined>(qs.map((q) => [q, undefined]));
+  const exhausted = new Set<string>();
+  const ids = new Set<string>();
+  let used = 0;
+  let firstError: unknown;
+  while (used < pages) {
+    const round = qs
+      .filter((q) => !exhausted.has(q))
+      .slice(0, pages - used);
+    if (round.length === 0) break;
+    used += round.length;
+    const res = await Promise.allSettled(
+      round.map((q) =>
+        api<SearchResponse>('search', {
+          part: 'snippet',
+          type: 'video',
+          q,
+          maxResults: pageSize,
+          relevanceLanguage: 'en',
+          regionCode: 'US',
+          videoEmbeddable: 'true',
+          safeSearch: 'moderate',
+          order: 'relevance',
+          ...(tokens.get(q) ? { pageToken: tokens.get(q) as string } : {}),
+        }),
+      ),
+    );
+    res.forEach((r, i) => {
+      const q = round[i];
+      if (r.status === 'fulfilled') {
+        for (const it of r.value.items ?? []) if (it.id?.videoId) ids.add(it.id.videoId);
+        if (r.value.nextPageToken) tokens.set(q, r.value.nextPageToken);
+        else exhausted.add(q);
+      } else {
+        firstError ??= r.reason;
+        exhausted.add(q);
+      }
+    });
+  }
+  if (ids.size === 0 && firstError) throw firstError;
+  return { ids: [...ids], pagesUsed: used };
 }
 
 /** search.list across several phrasings; returns unique video ids. */

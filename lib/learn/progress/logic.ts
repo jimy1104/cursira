@@ -1,4 +1,5 @@
 // Pure state transitions for learner progress. No I/O – easy to unit test.
+import { sanitizeLook, sanitizeRoom } from '../avatar/catalog';
 import type { Attempt, CouponId, Medal, Progress } from '../types';
 import {
   MAX_EQUIPPED,
@@ -13,6 +14,14 @@ export interface ProgressRecord extends Progress {
   lastActiveDay: string | null; // YYYY-MM-DD (UTC)
   duelWins: number;
   duelWinStreak: number;
+  // ---- profile-v2 economy (always present on records) ----
+  coins: number;
+  xp: number;
+  ownedItemIds: string[];
+  /** Skills whose completion coins were already paid (idempotency). */
+  rewardedSkills: string[];
+  /** Per-day count of rewarded answers per skill (anti-farming cap). */
+  answerLog: { day: string; counts: Record<string, number> };
 }
 
 export function emptyProgress(userId: string): ProgressRecord {
@@ -26,6 +35,11 @@ export function emptyProgress(userId: string): ProgressRecord {
     lastActiveDay: null,
     duelWins: 0,
     duelWinStreak: 0,
+    coins: 0,
+    xp: 0,
+    ownedItemIds: [],
+    rewardedSkills: [],
+    answerLog: { day: '', counts: {} },
   };
 }
 
@@ -36,20 +50,42 @@ export function normalize(
 ): ProgressRecord {
   const base = emptyProgress(userId);
   if (!raw) return base;
-  return {
+  const num = (v: unknown) =>
+    typeof v === 'number' && Number.isFinite(v) ? Math.max(0, Math.floor(v)) : 0;
+  const ownedItemIds = Array.isArray(raw.ownedItemIds) ? raw.ownedItemIds : [];
+  const record: ProgressRecord = {
     ...base,
     ...raw,
     userId,
+    coins: num(raw.coins),
+    xp: num(raw.xp),
+    ownedItemIds,
+    rewardedSkills: Array.isArray(raw.rewardedSkills) ? raw.rewardedSkills : [],
+    answerLog:
+      raw.answerLog && typeof raw.answerLog.day === 'string'
+        ? raw.answerLog
+        : { day: '', counts: {} },
     avatar: {
       base: 'valko',
       equippedMedalIds: raw.avatar?.equippedMedalIds ?? [],
+      ...(raw.avatar?.look
+        ? { look: sanitizeLook(raw.avatar.look, ownedItemIds) }
+        : {}),
     },
   };
+  if (raw.room) record.room = sanitizeRoom(raw.room);
+  return record;
 }
 
 export function toPublic(record: ProgressRecord): Progress {
-  const { lastActiveDay: _l, duelWins: _w, duelWinStreak: _s, ...rest } =
-    record;
+  const {
+    lastActiveDay: _l,
+    duelWins: _w,
+    duelWinStreak: _s,
+    rewardedSkills: _r,
+    answerLog: _a,
+    ...rest
+  } = record;
   return rest;
 }
 
@@ -96,6 +132,15 @@ function addMedals(
   const added = medals.filter((m) => !owned.has(m.id));
   if (added.length === 0) return { record, added };
   return { record: { ...record, medals: [...record.medals, ...added] }, added };
+}
+
+/** Award arbitrary medals (no duplicates). */
+export function awardMedals(
+  record: ProgressRecord,
+  medals: Medal[],
+): { record: ProgressRecord; newMedals: Medal[] } {
+  const { record: next, added } = addMedals(record, medals);
+  return { record: next, newMedals: added };
 }
 
 export interface CompleteSkillInput {
@@ -178,7 +223,7 @@ export function equipMedals(
   }
   return {
     ...record,
-    avatar: { base: 'valko', equippedMedalIds: unique },
+    avatar: { ...record.avatar, base: 'valko', equippedMedalIds: unique },
   };
 }
 

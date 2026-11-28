@@ -34,6 +34,29 @@ export interface CurationConfig {
   lessonTtlMs: number;
   /** Network timeout per HTTP request (ms). */
   httpTimeoutMs: number;
+
+  /* ---- Funnel (research-style successive filters) ---- */
+  /** Total search.list pages per skill (100 quota units each, up to 50 results). */
+  searchPages: number;
+  /** Results per search page (max 50). */
+  searchPageSize: number;
+  /** How many candidates get their comments fetched (1 unit each). */
+  funnelCommentFetch: number;
+  /** Survivors after each stage. */
+  keepPopularity: number;
+  keepSteps: number;
+  keepStructure: number;
+  keepTopic: number;
+  /** Candidates Gemini watches in the final judge (stage 6). */
+  judgeTop: number;
+  judgeTimeoutMs: number;
+  /** Absolute minimum views to survive the popularity stage. */
+  minViews: number;
+  /** Build-type skills: videos shorter than this are dropped (seconds). */
+  minBuildSec: number;
+  /** Trusted sources kept for the lesson. */
+  sourcesKeep: number;
+  sourcesTtlMs: number;
 }
 
 export function getCurationConfig(): CurationConfig {
@@ -49,9 +72,22 @@ export function getCurationConfig(): CurationConfig {
     viewGateFloor: num('CURATION_VIEW_GATE_FLOOR', 10_000),
     viewGateCeiling: num('CURATION_VIEW_GATE_CEILING', 200_000),
     hardMaxDurationSec: num('CURATION_HARD_MAX_DURATION_SEC', 90 * 60),
-    curateTtlMs: num('CURATION_CACHE_TTL_MS', 6 * 60 * 60 * 1000),
+    curateTtlMs: num('CURATION_CACHE_TTL_MS', 24 * 60 * 60 * 1000),
     lessonTtlMs: num('LESSON_CACHE_TTL_MS', 24 * 60 * 60 * 1000),
     httpTimeoutMs: num('CURATION_HTTP_TIMEOUT_MS', 8000),
+    searchPages: Math.max(1, num('CURATION_SEARCH_PAGES', 4)),
+    searchPageSize: Math.min(50, Math.max(5, num('CURATION_SEARCH_PAGE_SIZE', 50))),
+    funnelCommentFetch: num('CURATION_FUNNEL_COMMENT_FETCH', 100),
+    keepPopularity: num('CURATION_KEEP_POPULARITY', 80),
+    keepSteps: num('CURATION_KEEP_STEPS', 60),
+    keepStructure: num('CURATION_KEEP_STRUCTURE', 40),
+    keepTopic: num('CURATION_KEEP_TOPIC', 20),
+    judgeTop: num('CURATION_JUDGE_TOP', 5),
+    judgeTimeoutMs: num('CURATION_JUDGE_TIMEOUT_MS', 90_000),
+    minViews: num('CURATION_MIN_VIEWS', 5000),
+    minBuildSec: num('CURATION_MIN_BUILD_SEC', 180),
+    sourcesKeep: num('SOURCES_KEEP', 5),
+    sourcesTtlMs: num('SOURCES_CACHE_TTL_MS', 7 * 24 * 60 * 60 * 1000),
   };
 }
 

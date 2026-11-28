@@ -4,7 +4,6 @@ import { AnimatePresence, motion } from 'framer-motion';
 import { type ReactNode, useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { cx } from '@/components/learn/lesson/glass';
-import { emitOcean } from '@/lib/learn/ocean-events';
 import { type Action, Input, setFont } from './engine';
 
 export interface GameHandle {
@@ -218,7 +217,6 @@ export function ArcadeStage({
         setSummary(s);
         setPhase('over');
         setFull(false);
-        emitOcean('complete');
       },
     });
     if (process.env.NODE_ENV !== 'production') {

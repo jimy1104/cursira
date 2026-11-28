@@ -1,0 +1,50 @@
+/* Pixel character animations (profile-v2). Units inside the SVG are grid px. */
+.pa-svg {
+  image-rendering: pixelated;
+}
+.pa-bob {
+  animation: pa-bob 1.6s steps(1, end) infinite;
+}
+.pa-blink {
+  opacity: 0;
+  animation: pa-blink 4.4s steps(1, end) infinite;
+}
+.pa-happy-eyes {
+  opacity: 0;
+  transition: opacity 0.05s;
+}
+.pa-is-happy .pa-happy-eyes {
+  opacity: 1;
+}
+.pa-is-happy .pa-blink {
+  opacity: 0;
+  animation: none;
+}
+@keyframes pa-bob {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(1px);
+  }
+}
+@keyframes pa-blink {
+  0%,
+  93% {
+    opacity: 0;
+  }
+  94%,
+  97% {
+    opacity: 1;
+  }
+  98% {
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .pa-bob,
+  .pa-blink {
+    animation: none;
+  }
+}

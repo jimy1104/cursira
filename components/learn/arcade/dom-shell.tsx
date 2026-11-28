@@ -3,7 +3,6 @@
 import { AnimatePresence, motion, useAnimation } from 'framer-motion';
 import { type ReactNode, useEffect, useState } from 'react';
 import { cx } from '@/components/learn/lesson/glass';
-import { emitOcean } from '@/lib/learn/ocean-events';
 import { Results, type Summary, useCoarsePointer, usePrefersReducedMotion } from './stage';
 
 /**
@@ -46,10 +45,6 @@ export function DomShell({
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, [started]);
-
-  useEffect(() => {
-    if (summary) emitOcean('complete');
-  }, [summary]);
 
   return (
     <div

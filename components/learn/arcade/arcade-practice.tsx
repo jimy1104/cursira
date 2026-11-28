@@ -37,7 +37,9 @@ export function ArcadePractice({
   onAnswer,
   onContinue,
   renderQuick,
+  continueLabel = 'Listen to the recap →',
 }: {
+  continueLabel?: string;
   lesson: Lesson;
   results: Record<string, boolean>;
   distractors: string[];
@@ -102,6 +104,7 @@ export function ArcadePractice({
               onStart={start}
               answeredAll={answeredAll}
               onContinue={onContinue}
+              continueLabel={continueLabel}
               empty={questions.length === 0}
             />
           )}
@@ -147,6 +150,7 @@ export function ArcadePractice({
               results={results}
               onAgain={() => setRun({ kind: 'pick' })}
               onContinue={onContinue}
+              continueLabel={continueLabel}
             />
           )}
         </motion.div>
@@ -210,7 +214,9 @@ function Picker({
   answeredAll,
   onContinue,
   empty,
+  continueLabel,
 }: {
+  continueLabel: string;
   sim: ReturnType<typeof pickSimulator>;
   onStart: (m: PracticeMode) => void;
   answeredAll: boolean;
@@ -237,7 +243,7 @@ function Picker({
         </div>
         {answeredAll && (
           <PrimaryButton onClick={onContinue} className="text-sm">
-            Done — to the recap →
+            Done — {continueLabel}
           </PrimaryButton>
         )}
       </div>
@@ -390,7 +396,9 @@ function After({
   results,
   onAgain,
   onContinue,
+  continueLabel,
 }: {
+  continueLabel: string;
   summaries: Summary[];
   questions: Question[];
   results: Record<string, boolean>;
@@ -418,7 +426,7 @@ function After({
         <button type="button" onClick={onAgain} className="min-h-11 rounded-full border border-white/25 px-5 text-sm font-semibold hover:bg-white/10">
           🎮 Play another game
         </button>
-        <PrimaryButton onClick={onContinue}>Listen to the recap →</PrimaryButton>
+        <PrimaryButton onClick={onContinue}>{continueLabel}</PrimaryButton>
       </div>
     </GlassCard>
   );

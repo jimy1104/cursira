@@ -68,6 +68,7 @@ export const MILESTONE_MEDALS = {
   streak7: { id: 'milestone:streak-7', title: 'Week of Waves', icon: '🔱' },
   firstDuelWin: { id: 'duel:first-win', title: 'Duel Victor', icon: '⚔️' },
   duelStreak3: { id: 'duel:streak-3', title: 'Unstoppable Current', icon: '🦈' },
+  firstProject: { id: 'milestone:first-project', title: 'Blueprint Diver', icon: '📐' },
 } satisfies Record<string, Medal>;
 
 /** Skills are spent on coupons: credits = completed skills − spent. */
@@ -89,4 +90,7 @@ export interface ProgressSnapshot {
   credits: { earned: number; spent: number; available: number };
   coupons: Coupon[];
   newMedals?: Medal[];
+  /** profile-v2: level derived from progress.xp. */
+  level?: { level: number; xpInto: number; xpNeeded: number };
+  reward?: import('../types').RewardGrant;
 }

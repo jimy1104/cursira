@@ -52,10 +52,12 @@ export function useRounds<R extends RoundRef>(
       if (verdict) {
         const q = questions.find((x) => x.id === verdict.qid);
         if (verdict.correct) correctRef.current++;
+        // The lesson's onAnswer emits the ocean event (and the top bar turns
+        // 'correct' into coins), so we never emit 'correct' ourselves.
         if (q) onAnswerRef.current(q, verdict.correct);
-        else emitOcean(verdict.correct ? 'correct' : 'wrong');
-      } else {
-        emitOcean(ok ? 'correct' : 'wrong');
+      } else if (!ok) {
+        // Partial-round miss: waves only ('wrong' is never rewarded).
+        emitOcean('wrong');
       }
     },
     [questions],

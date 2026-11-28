@@ -18,6 +18,65 @@ export interface Skill {
   /** Target time to learn, in hours (1–72, i.e. 1 day, 3 days max). */
   targetHours: number;
   emoji: string;
+  /**
+   * Optional topic filter for curation (funnel stage 5). Each inner list is an
+   * "any of" group; a video must match at least one term of EVERY group
+   * (title + description + chapters). `forbidden` terms in the title drop it.
+   */
+  topic?: {
+    mustMatch: string[][];
+    forbidden?: string[];
+    /** Search phrasings to use instead of the generic ones. */
+    queries?: string[];
+    /** Query for academic sources (OpenAlex / Semantic Scholar). */
+    sourceQuery?: string;
+    /** "build": the skill is about making something (min. length, steps matter more). */
+    kind?: 'build' | 'knowledge';
+  };
+  /** Build-type skills get a "Your turn" project step after the games. */
+  project?: { goal: string; deliverable: string };
+}
+
+/** One stage of the video/source selection funnel ("200 → 80 → 60 → …"). */
+export interface FunnelStage {
+  stage: number;
+  label: string;
+  /** Plain-English description of the rule applied in this stage. */
+  rule?: string;
+  kept: number;
+  dropped: number;
+  /** A few dropped items with the reason, e.g. '"I built X in 24h" — showcase, no steps'. */
+  examplesDropped: string[];
+}
+
+/** Final Gemini judge: how one learner persona would experience a video. */
+export interface PersonaNote {
+  persona: string;
+  engagement: number; // 0–100: would they keep watching?
+  goalReach: number; // 0–100: would 1–2 videos get them to the course goal?
+  showsSteps: number; // 0–100: does it show real, followable steps?
+  note: string;
+}
+
+export interface JudgeVerdict {
+  youtubeId: string;
+  score: number; // 0–100
+  personas: PersonaNote[];
+  summary: string;
+}
+
+/** A trusted reading source (open-access paper) found for the skill. */
+export interface SourceRef {
+  id: string;
+  title: string;
+  url: string;
+  pdfUrl?: string;
+  year?: number;
+  citations?: number;
+  venue?: string;
+  origin: 'openalex' | 'semanticscholar';
+  /** Short abstract excerpt used as grounding material. */
+  abstract?: string;
 }
 
 /** Score breakdown produced by the curation engine (0–100 each). */
@@ -53,6 +112,8 @@ export type Question =
       options: string[];
       answerIndex: number;
       atSec?: number; // checkpoint inside the video
+      /** Why the answer is right (shown after answering). */
+      explanation?: string;
     }
   | {
       kind: 'fill-blank';
@@ -60,6 +121,7 @@ export type Question =
       sentence: string; // use "___" for the blank
       answer: string;
       atSec?: number;
+      explanation?: string;
     }
   | {
       kind: 'match-pairs';
@@ -89,6 +151,16 @@ export interface Lesson {
   checkpoints: Question[]; // shown while watching (atSec set)
   practice: Question[]; // games after the video
   podcastScript?: string; // short audio recap
+  /** How the video was picked (funnel stages, optional). */
+  funnel?: FunnelStage[];
+  /** True when the funnel ran on demo data (no YouTube key). */
+  funnelDemo?: boolean;
+  /** Gemini judge verdict for the chosen video, when available. */
+  judge?: JudgeVerdict;
+  /** Trusted sources to read deeper (open-access papers). */
+  sources?: SourceRef[];
+  /** Tips for the "Your turn" project step, grounded in video + sources. */
+  projectTips?: string[];
 }
 
 /** Never graded with a score shown as a judgment – only "evaluated". */
@@ -154,3 +226,71 @@ export type PracticeMode =
   | { kind: 'simulator' }
   | { kind: 'quick' };
 // ---- end games-v2 ----
+
+// ---- profile-v2 ----
+// Character creator, room styling and the coin/XP economy. Interfaces below
+// merge into Avatar/Progress above (declaration merging), all optional so
+// older records and other agents' code keep compiling.
+
+export type FaceShape = 'round' | 'soft' | 'oval' | 'heart' | 'square' | 'chubby';
+export type MouthStyle = 'smile' | 'cat' | 'open' | 'o' | 'fang' | 'flat' | 'grin' | 'tongue';
+export type EyeStyle =
+  | 'dot'
+  | 'sparkle'
+  | 'happy'
+  | 'sleepy'
+  | 'wink'
+  | 'cat'
+  | 'star'
+  | 'round'
+  | 'determined';
+export type HairStyle = string; // ids from lib/learn/avatar/catalog.ts
+export type AvatarItemSlot = 'head' | 'ears' | 'face' | 'clip' | 'neck';
+
+/** Everything needed to draw the pixel character. Colors are #rrggbb. */
+export interface AvatarLook {
+  face: FaceShape;
+  mouth: MouthStyle;
+  skin: string;
+  blush: boolean;
+  eyes: EyeStyle;
+  eyeColor: string;
+  hair: HairStyle;
+  hairColor: string;
+  outfit: string;
+  outfitColor: string;
+  /** Equipped accessory ids, at most one per slot. */
+  items: string[];
+}
+
+export type RoomTheme = 'reef' | 'bedroom' | 'space' | 'library';
+
+/** Background behind the character on /profile. */
+export interface RoomStyle {
+  mode: 'solid' | 'gradient' | 'theme';
+  color: string;
+  color2: string;
+  theme: RoomTheme;
+}
+
+export interface Avatar {
+  look?: AvatarLook;
+}
+
+export interface Progress {
+  displayName?: string;
+  coins?: number;
+  xp?: number;
+  ownedItemIds?: string[];
+  room?: RoomStyle;
+  recentColors?: string[];
+}
+
+/** What one reward call earned (returned by POST /api/progress/reward). */
+export interface RewardGrant {
+  coins: number;
+  xp: number;
+  streakBonus: number;
+  levelBefore: number;
+  levelAfter: number;
+}

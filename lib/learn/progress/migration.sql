@@ -25,3 +25,7 @@ CREATE TABLE IF NOT EXISTS "LearnAttempt" (
 
 CREATE INDEX IF NOT EXISTS "LearnAttempt_user_skill_idx"
   ON "LearnAttempt" ("userId", "skillSlug");
+
+-- profile-v2: character look, room style, coins/xp and owned shop items.
+ALTER TABLE "LearnProgress"
+  ADD COLUMN IF NOT EXISTS "profile" jsonb DEFAULT '{}'::jsonb NOT NULL;

@@ -10,7 +10,19 @@ import {
   timestamp,
   uuid,
 } from 'drizzle-orm/pg-core';
-import type { CouponId, Medal } from '../types';
+import type { AvatarLook, CouponId, Medal, RoomStyle } from '../types';
+
+export interface LearnProfileJson {
+  displayName?: string;
+  look?: AvatarLook;
+  room?: RoomStyle;
+  recentColors?: string[];
+  coins?: number;
+  xp?: number;
+  ownedItemIds?: string[];
+  rewardedSkills?: string[];
+  answerLog?: { day: string; counts: Record<string, number> };
+}
 
 export const learnProgress = pgTable('LearnProgress', {
   userId: text('userId').primaryKey().notNull(),
@@ -25,6 +37,8 @@ export const learnProgress = pgTable('LearnProgress', {
   lastActiveDay: text('lastActiveDay'),
   duelWins: integer('duelWins').notNull().default(0),
   duelWinStreak: integer('duelWinStreak').notNull().default(0),
+  /** profile-v2: name, look, room, coins/xp, owned items, reward bookkeeping. */
+  profile: jsonb('profile').$type<LearnProfileJson>().notNull().default({}),
   updatedAt: timestamp('updatedAt').notNull().defaultNow(),
 });
 

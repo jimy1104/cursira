@@ -16,6 +16,7 @@ export function PracticeStep(props: {
   distractors: string[];
   onAnswer: (q: Question, correct: boolean) => void;
   onContinue: () => void;
+  continueLabel?: string;
 }) {
   return (
     <ArcadePractice
@@ -33,7 +34,9 @@ export function QuickPractice({
   onAnswer,
   onContinue,
   onBack,
+  continueLabel = 'Listen to the recap →',
 }: {
+  continueLabel?: string;
   lesson: Lesson;
   results: Record<string, boolean>;
   distractors: string[];
@@ -133,7 +136,7 @@ export function QuickPractice({
                   className="self-end"
                   onClick={() => (isLast ? onContinue() : setIndex(index + 1))}
                 >
-                  {isLast ? 'Listen to the recap →' : 'Next game →'}
+                  {isLast ? continueLabel : 'Next game →'}
                 </PrimaryButton>
               </div>
             )}
