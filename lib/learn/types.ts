@@ -130,3 +130,27 @@ export interface Progress {
 
 /** Client → UI event so the ocean background can react (waves on correct answer). */
 export type OceanEvent = 'correct' | 'wrong' | 'complete' | 'idle';
+
+// ---- games-v2 ----
+// Arcade practice games (components/learn/arcade). Additive only.
+
+/** Every playable practice game. Each one can play any lesson's questions. */
+export type PracticeGameId =
+  | 'sub-blaster'
+  | 'reef-run'
+  | 'lava-lagoon'
+  | 'puffer-pop'
+  | 'game-show'
+  | 'cage-dive'
+  | 'treasure'
+  | 'wheel'
+  | 'riptide';
+
+/** How the practice step is being played. */
+export type PracticeMode =
+  | { kind: 'game'; game: PracticeGameId }
+  | { kind: 'random' }
+  | { kind: 'mix' }
+  | { kind: 'simulator' }
+  | { kind: 'quick' };
+// ---- end games-v2 ----

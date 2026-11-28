@@ -2,24 +2,44 @@
 
 import { AnimatePresence, motion } from 'framer-motion';
 import { useState } from 'react';
+import { ArcadePractice } from '@/components/learn/arcade/arcade-practice';
 import { GAME_LABEL, QuestionGame } from '@/components/learn/games/question-game';
 import type { Lesson, Question } from '@/lib/learn/types';
 import { Feedback } from './feedback';
 import { cx, GlassCard, PrimaryButton } from './glass';
 import { findKeyPoint } from './utils';
 
-export function PracticeStep({
+/** Practice: "Choose your game" (arcade + party games + simulators). */
+export function PracticeStep(props: {
+  lesson: Lesson;
+  results: Record<string, boolean>;
+  distractors: string[];
+  onAnswer: (q: Question, correct: boolean) => void;
+  onContinue: () => void;
+}) {
+  return (
+    <ArcadePractice
+      {...props}
+      renderQuick={(back) => <QuickPractice {...props} onBack={back} />}
+    />
+  );
+}
+
+/** The classic one-question-at-a-time games, kept as "Quick mode". */
+export function QuickPractice({
   lesson,
   results,
   distractors,
   onAnswer,
   onContinue,
+  onBack,
 }: {
   lesson: Lesson;
   results: Record<string, boolean>;
   distractors: string[];
   onAnswer: (q: Question, correct: boolean) => void;
   onContinue: () => void;
+  onBack?: () => void;
 }) {
   const games = lesson.practice;
   const firstOpen = games.findIndex((q) => !(q.id in results));
@@ -54,6 +74,15 @@ export function PracticeStep({
 
   return (
     <div className="flex flex-col gap-4">
+      {onBack && (
+        <button
+          type="button"
+          onClick={onBack}
+          className="self-start rounded-full bg-slate-900/40 px-3 py-1.5 text-xs font-semibold text-white/90 ring-1 ring-white/15 backdrop-blur hover:bg-white/15"
+        >
+          ← All games
+        </button>
+      )}
       {/* Progress pips + combo */}
       <div className="flex items-center justify-between gap-3 px-1">
         <div className="flex flex-1 gap-1.5">
