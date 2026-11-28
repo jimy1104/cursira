@@ -3,9 +3,8 @@
 import { AnimatePresence, motion } from 'framer-motion';
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
-import { PixelAvatar } from '@/components/learn/avatar/pixel-avatar';
 import { cx, PrimaryButton } from '@/components/learn/lesson/glass';
-import { VALKO_LOOK } from '@/lib/learn/avatar/catalog';
+import { ValkoArt } from './valko-chat';
 import { emitOcean } from '@/lib/learn/ocean-events';
 import { prettifySlug } from '@/lib/learn/progress/catalog';
 import type { ReviewCard } from '@/lib/learn/tutor/types';
@@ -75,7 +74,7 @@ export function ReviewDeck() {
     <div className="mx-auto flex w-full max-w-2xl flex-col gap-4 pb-12">
       <header className="flex items-center gap-3">
         <span className="tv-porthole size-16 shrink-0">
-          <PixelAvatar look={VALKO_LOOK} size={74} crop="head" jumpKey={jump} />
+          <span className="tv-porthole block size-[74px] overflow-hidden"><ValkoArt size={74} jumpKey={jump} /></span>
         </span>
         <div>
           <p className="text-xs font-semibold uppercase tracking-widest text-pink-200">Spaced repetition</p>
@@ -161,7 +160,7 @@ export function DueCardsWidget() {
   return (
     <section aria-label="Cards due today" className="tv-chat flex items-center gap-3 p-3 sm:p-4">
       <span className="tv-porthole relative z-[1] size-14 shrink-0">
-        <PixelAvatar look={VALKO_LOOK} size={64} crop="head" />
+        <span className="tv-porthole block size-16 overflow-hidden"><ValkoArt size={64} /></span>
       </span>
       <div className="relative z-[1] min-w-0 flex-1">
         <p className="text-base font-extrabold leading-tight">

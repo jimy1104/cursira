@@ -2,9 +2,39 @@
 
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import { type ReactNode, useEffect, useMemo, useState } from 'react';
-import { PixelAvatar } from '@/components/learn/avatar/pixel-avatar';
-import { VALKO_LOOK } from '@/lib/learn/avatar/catalog';
 import './tutor.css';
+
+/**
+ * Valko is the chibi cat-eared boy (hand-drawn art in public/learn/), not the
+ * learner's pixel character. Cute pose by default, sad pose when confused.
+ */
+export function ValkoArt({
+  mood = 'idle',
+  size,
+  jumpKey,
+}: {
+  mood?: Mood;
+  size: number;
+  jumpKey?: number;
+}) {
+  const reduce = useReducedMotion();
+  const sad = mood === 'confused';
+  return (
+    <motion.img
+      key={`${sad ? 'sad' : 'cute'}-${jumpKey ?? 0}`}
+      src={sad ? '/learn/valko-sad.png' : '/learn/valko-cute.png'}
+      alt="Valko"
+      width={size}
+      height={size}
+      draggable={false}
+      className="h-full w-full select-none object-cover"
+      style={{ objectPosition: sad ? '12% 70%' : '50% 62%' }}
+      initial={reduce || !jumpKey ? false : { y: 0 }}
+      animate={reduce || !jumpKey ? undefined : { y: [0, -10, 0], scale: [1, 1.06, 1] }}
+      transition={{ duration: 0.5 }}
+    />
+  );
+}
 
 export type Mood = 'idle' | 'thinking' | 'happy' | 'confused' | 'love';
 
@@ -29,7 +59,7 @@ export function ValkoHeader({ mood, jump, subtitle }: { mood: Mood; jump: number
   return (
     <div className="relative z-[1] flex items-center gap-3">
       <motion.div animate={anim} className="tv-porthole size-[72px] shrink-0 sm:size-20">
-        <PixelAvatar look={VALKO_LOOK} size={86} crop="head" animate jumpKey={jump} title="Valko" />
+        <ValkoArt mood={mood} size={86} jumpKey={jump} />
         {mood === 'confused' && <Floaty text="?" />}
         {(mood === 'happy' || mood === 'love') && <Floaty text="♥" />}
       </motion.div>
@@ -110,7 +140,7 @@ export function ChatLog({ messages, typing }: { messages: ChatMessage[]; typing:
 function MiniValko() {
   return (
     <span className="tv-porthole mb-1 size-9 shrink-0" aria-hidden>
-      <PixelAvatar look={VALKO_LOOK} size={42} crop="head" animate={false} />
+      <ValkoArt size={42} />
     </span>
   );
 }
