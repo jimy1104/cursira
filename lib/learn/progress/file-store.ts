@@ -24,7 +24,10 @@ export class FileProgressStore implements ProgressStore {
   private writing: Promise<void> = Promise.resolve();
   private file: string;
 
-  constructor(dir = process.env.LEARN_DATA_DIR ?? path.join(process.cwd(), '.data')) {
+  constructor(
+    dir = process.env.LEARN_DATA_DIR ||
+      (process.env.WEBSITE_SITE_NAME ? '/home/data' : path.join(process.cwd(), '.data')),
+  ) {
     this.file = path.join(dir, 'learn-progress.json');
     this.loaded = this.load();
   }

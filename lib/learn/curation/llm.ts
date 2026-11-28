@@ -5,11 +5,16 @@ import { z } from 'zod';
 import type { JudgeVerdict } from '../types';
 import { getCurationConfig } from './config';
 import { verdictScore } from './funnel';
+import { quotaBlockedUntil, quotaFetch } from './quota';
 
 export const DEFAULT_MODEL = 'gemini-3.8-flash';
 
 function llmEnabled(): boolean {
-  return process.env.DEEPDIVE_LLM !== 'off' && !!process.env.GOOGLE_GENERATIVE_AI_API_KEY;
+  return (
+    process.env.DEEPDIVE_LLM !== 'off' &&
+    !!process.env.GOOGLE_GENERATIVE_AI_API_KEY &&
+    !quotaBlockedUntil('gemini')
+  );
 }
 
 /**
@@ -21,8 +26,9 @@ function llmEnabled(): boolean {
 export async function getLearnModel(): Promise<LanguageModel | null> {
   if (!llmEnabled()) return null;
   try {
-    const { google } = await import('@ai-sdk/google');
-    return google(process.env.DEEPDIVE_MODEL || DEFAULT_MODEL);
+    const { createGoogleGenerativeAI } = await import('@ai-sdk/google');
+    const provider = createGoogleGenerativeAI({ fetch: quotaFetch('gemini') });
+    return provider(process.env.DEEPDIVE_MODEL || DEFAULT_MODEL);
   } catch (err) {
     console.warn('[cursito] Gemini unavailable:', err);
     return null;
@@ -75,8 +81,9 @@ export async function getVideoModel(): Promise<LanguageModel | null> {
   try {
     const { createGoogleGenerativeAI } = await import('@ai-sdk/google');
     const provider = createGoogleGenerativeAI({
-      fetch: (input, init) =>
+      fetch: quotaFetch('gemini', (input, init) =>
         fetch(input, init && typeof init.body === 'string' ? { ...init, body: lowResVideoBody(init.body) } : init),
+      ),
     });
     return withYoutubeUrls(provider(process.env.DEEPDIVE_MODEL || DEFAULT_MODEL));
   } catch (err) {

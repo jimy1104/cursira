@@ -38,6 +38,7 @@ function titleFromSlug(slug: string) {
 type LoadState =
   | { status: 'loading' }
   | { status: 'error' }
+  | { status: 'unavailable'; reason: string; quota: boolean }
   | { status: 'ready'; lesson: Lesson; isSample: boolean };
 
 export function LessonPlayer({
@@ -68,6 +69,14 @@ export function LessonPlayer({
             ? (data as { lesson: unknown }).lesson
             : data;
         if (!isLesson(lesson)) throw new Error('Bad lesson payload');
+        const meta = lesson as Lesson & { mock?: boolean; mockReason?: string };
+        if (meta.mock) {
+          // Never show an unrelated placeholder video as if it were the lesson.
+          const reason = meta.mockReason ?? '';
+          if (!cancelled)
+            setLoad({ status: 'unavailable', reason, quota: /quota|429|403/i.test(reason) });
+          return;
+        }
         if (!cancelled) setLoad({ status: 'ready', lesson, isSample: false });
       })
       .catch(() => {
@@ -103,6 +112,43 @@ export function LessonPlayer({
 
       {load.status === 'loading' ? (
         <LoadingCard />
+      ) : load.status === 'unavailable' ? (
+        <GlassCard className="flex flex-col items-center gap-4 py-10 text-center">
+          <p className="text-4xl" aria-hidden>
+            🌙
+          </p>
+          <p className="text-lg font-semibold">
+            {load.quota
+              ? 'Valko used up today’s video searches.'
+              : 'We couldn’t find a good video for this skill yet.'}
+          </p>
+          <p className="max-w-sm text-sm text-white/70">
+            {load.quota
+              ? 'YouTube gives us a daily search budget. New skills will be ready after it resets (around midnight in California). Skills you’ve already opened still work.'
+              : 'Try again in a little while, or start with the sample CPR lesson.'}
+          </p>
+          <div className="flex flex-wrap justify-center gap-3">
+            <Link
+              href="/deep-dive"
+              className="rounded-full bg-cyan-300 px-5 py-2 text-sm font-bold text-slate-950"
+            >
+              Pick another skill
+            </Link>
+            <button
+              type="button"
+              className="rounded-full border border-white/25 px-5 py-2 text-sm font-semibold text-white/90 hover:bg-white/10"
+              onClick={() =>
+                setLoad({
+                  status: 'ready',
+                  lesson: { ...sampleLesson, skillSlug: slug },
+                  isSample: true,
+                })
+              }
+            >
+              Try the sample CPR lesson
+            </button>
+          </div>
+        </GlassCard>
       ) : load.status === 'error' ? (
         <GlassCard className="flex flex-col items-center gap-4 py-10 text-center">
           <p className="text-lg font-semibold">

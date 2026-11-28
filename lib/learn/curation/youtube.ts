@@ -1,6 +1,7 @@
 // YouTube Data API v3 + caption fetching. Server-side only; plain fetch, no deps.
 
 import { getCurationConfig } from './config';
+import { quotaBlockedUntil, quotaPauseMs, blockQuota } from './quota';
 import { parseIsoDuration } from './score';
 
 const API = 'https://www.googleapis.com/youtube/v3';
@@ -50,6 +51,8 @@ async function fetchWithTimeout(
 }
 
 async function api<T>(path: string, params: Record<string, string | number>) {
+  const blockedUntil = quotaBlockedUntil('youtube');
+  if (blockedUntil) throw new YoutubeApiError(429, `quota exhausted until ${new Date(blockedUntil).toISOString()}`);
   const key = getYoutubeApiKey();
   if (!key) throw new Error('YOUTUBE_API_KEY is not set');
   const qs = new URLSearchParams(
@@ -61,6 +64,8 @@ async function api<T>(path: string, params: Record<string, string | number>) {
   });
   if (!res.ok) {
     const body = await res.text().catch(() => '');
+    const pause = quotaPauseMs('youtube', res.status, body);
+    if (pause) blockQuota('youtube', Date.now() + pause);
     throw new YoutubeApiError(res.status, body.slice(0, 300));
   }
   return (await res.json()) as T;
