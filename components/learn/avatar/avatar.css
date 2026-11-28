@@ -48,3 +48,91 @@
     animation: none;
   }
 }
+
+/* ---- avatar-v2 pets ---- */
+.pp-frame-a {
+  animation: pp-frame-a 1.3s steps(1, end) infinite;
+}
+.pp-frame-b {
+  opacity: 0;
+  animation: pp-frame-b 1.3s steps(1, end) infinite;
+}
+.pp-blink {
+  opacity: 0;
+  animation: pa-blink 3.7s steps(1, end) infinite;
+}
+.pp-idle-bob {
+  animation: pa-bob 1.3s steps(1, end) infinite;
+}
+.pp-idle-float {
+  animation: pp-float 2.6s ease-in-out infinite;
+}
+.pp-idle-sway {
+  transform-origin: 50% 100%;
+  animation: pp-sway 2.2s steps(4, end) infinite;
+}
+.pp-idle-hop {
+  animation: pp-hop 2.4s ease-out infinite;
+}
+@keyframes pp-frame-a {
+  0%,
+  49% {
+    opacity: 1;
+  }
+  50%,
+  100% {
+    opacity: 0;
+  }
+}
+@keyframes pp-frame-b {
+  0%,
+  49% {
+    opacity: 0;
+  }
+  50%,
+  100% {
+    opacity: 1;
+  }
+}
+@keyframes pp-float {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-1.5px);
+  }
+}
+@keyframes pp-sway {
+  0%,
+  100% {
+    transform: rotate(-4deg);
+  }
+  50% {
+    transform: rotate(4deg);
+  }
+}
+@keyframes pp-hop {
+  0%,
+  70%,
+  100% {
+    transform: translateY(0);
+  }
+  80% {
+    transform: translateY(-2px);
+  }
+  90% {
+    transform: translateY(0);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .pp-frame-a,
+  .pp-frame-b,
+  .pp-blink,
+  .pp-idle-bob,
+  .pp-idle-float,
+  .pp-idle-sway,
+  .pp-idle-hop {
+    animation: none;
+  }
+}

@@ -4,11 +4,11 @@ import { motion, useAnimationControls } from 'framer-motion';
 import { memo, useEffect, useMemo, useState } from 'react';
 import { diffRuns, type Run, toRuns } from '@/lib/learn/avatar/pixels';
 import {
+  type AvatarCrop,
   GRID_H,
   GRID_W,
   renderLook,
-  VIEWBOX_FULL,
-  VIEWBOX_HEAD,
+  viewBoxFor,
 } from '@/lib/learn/avatar/render';
 import type { AvatarLook } from '@/lib/learn/types';
 import './avatar.css';
@@ -53,8 +53,8 @@ export interface PixelAvatarProps {
   size?: number;
   /** Idle bob + blink. */
   animate?: boolean;
-  /** 'head' crops to the face – used by thumbnails and the top bar. */
-  crop?: 'full' | 'head';
+  /** 'head' crops to the face (thumbnails, top bar); 'legs' to bottoms/shoes. */
+  crop?: AvatarCrop;
   /** Change this value to trigger a happy jump (e.g. a counter). */
   jumpKey?: number | string;
   /** Soft floor shadow under the feet. */
@@ -77,10 +77,8 @@ export const PixelAvatar = memo(function PixelAvatar({
   const { base, blink, happy } = useMemo(() => layers(look), [look]);
   const controls = useAnimationControls();
   const [isHappy, setHappy] = useState(false);
-  const head = crop === 'head';
-  const [vx, vy, vw, vh] = (head ? VIEWBOX_HEAD : VIEWBOX_FULL)
-    .split(' ')
-    .map(Number);
+  const head = crop !== 'full';
+  const [vx, vy, vw, vh] = viewBoxFor(look, crop);
   const height = Math.round((size * vh) / vw);
   // de-sync blinking between several avatars on one page
   const delay = useMemo(

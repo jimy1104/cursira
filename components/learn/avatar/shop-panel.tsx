@@ -1,13 +1,18 @@
 'use client';
 
 import { useState } from 'react';
-import { ITEMS, OUTFITS, type ShopItem } from '@/lib/learn/avatar/catalog';
+import {
+  PETS,
+  SHOP,
+  type ShopItem,
+  type ShopKind,
+} from '@/lib/learn/avatar/catalog';
 import type { AvatarLook } from '@/lib/learn/types';
-import { itemState, previewWith } from './creator';
+import { cardCrop, cardPreview, itemState, previewWith } from './creator';
 import { ItemCard } from './item-card';
 import { PixelCoin } from './pixel-coin';
 
-type Filter = 'all' | 'outfit' | 'item' | 'owned';
+type Filter = 'all' | ShopKind | 'owned';
 
 /** Item shop: Buy → Equip → Remove, straight against the progress API. */
 export function ShopPanel({
@@ -26,7 +31,8 @@ export function ShopPanel({
   onPreview: (look: AvatarLook | null) => void;
 }) {
   const [filter, setFilter] = useState<Filter>('all');
-  const all: ShopItem[] = [...OUTFITS, ...ITEMS];
+  // pets first: they're the headline of the shop
+  const all: ShopItem[] = [...PETS, ...SHOP.filter((s) => s.kind !== 'pet')];
   const visible = all.filter((it) => {
     if (filter === 'all') return true;
     if (filter === 'owned')
@@ -48,7 +54,11 @@ export function ShopPanel({
         ).length;
   const chips: { id: Filter; label: string; icon: string }[] = [
     { id: 'all', label: 'All', icon: '🧺' },
-    { id: 'outfit', label: 'Outfits', icon: '👕' },
+    { id: 'pet', label: 'Pets', icon: '🐙' },
+    { id: 'outfit', label: 'Tops', icon: '👕' },
+    { id: 'bottom', label: 'Bottoms', icon: '👖' },
+    { id: 'shoes', label: 'Shoes', icon: '👟' },
+    { id: 'outer', label: 'Layers', icon: '🧥' },
     { id: 'item', label: 'Accessories', icon: '🎀' },
     { id: 'owned', label: 'Mine', icon: '💖' },
   ];
@@ -91,17 +101,14 @@ export function ShopPanel({
             <ItemCard
               key={it.id}
               item={it}
-              crop={it.kind === 'item' ? 'head' : 'full'}
-              preview={previewWith(
-                { ...look, items: it.kind === 'item' ? [] : look.items },
-                it,
-              )}
+              crop={cardCrop(it)}
+              preview={cardPreview(look, it)}
               state={state}
               coins={coins}
               onBuy={() => onBuy(it.id)}
               onEquip={() => onEquip(it.id, true)}
               onRemove={
-                it.kind === 'item' ? () => onEquip(it.id, false) : undefined
+                it.kind !== 'outfit' ? () => onEquip(it.id, false) : undefined
               }
               onPreview={() => onPreview(previewWith(look, it))}
             />

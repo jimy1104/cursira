@@ -20,6 +20,11 @@ const STEPS: { tab: CreatorTab; title: string; hint: string }[] = [
     hint: 'Round, mochi, heart… and a mouth to match.',
   },
   { tab: 'skin', title: 'Skin tone', hint: 'Any tone – or a merfolk blue.' },
+  {
+    tab: 'body',
+    title: 'Body type',
+    hint: 'Slim, athletic, muscular or cuddly – short or tall.',
+  },
   { tab: 'eyes', title: 'Those eyes', hint: 'Sparkly, sleepy, starry?' },
   { tab: 'hair', title: 'Hair day', hint: 'Every style works with any color.' },
   { tab: 'outfit', title: 'Dress up', hint: 'More outfits unlock with coins.' },

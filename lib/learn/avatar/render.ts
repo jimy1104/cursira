@@ -1,9 +1,32 @@
-// Draws an AvatarLook onto a 32×40 pixel grid. Pure – the same function
+// Draws an AvatarLook onto a 32×42 pixel grid. Pure – the same function
 // feeds the React <PixelAvatar/>, the creator thumbnails and unit tests.
 //
-// Layout (rows): 0–4 hats/ears · 5–22 head · 23–31 torso · 31–36 legs/shoes
+// Design rows: 0–4 hats/ears · 5–22 head · 23–31 torso · 32–37 legs/shoes.
+// The body is reshaped per build (body.ts), legs are stretched per height,
+// then everything is shifted down so feet always end on the same row.
 import { mix, shade } from '../color';
-import type { AvatarLook, EyeStyle, FaceShape, MouthStyle } from '../types';
+import type {
+  AvatarLook,
+  BodyBuild,
+  BodyHeight,
+  EyeStyle,
+  FaceShape,
+  MouthStyle,
+} from '../types';
+import {
+  BOTTOM_SPECS,
+  buildDetails,
+  drawBox,
+  GEO,
+  type Kit,
+  OUTER_SPECS,
+  ramp,
+  reshape,
+  SHOE_SPECS,
+  TOP_META,
+  TOPS,
+} from './body';
+import { AUTO, getOutfit, NONE } from './catalog';
 import { dxOf, H, PixelCanvas, W } from './pixels';
 
 const HEAD_TOP = 5;
@@ -35,373 +58,6 @@ function makeHead(face: FaceShape): Head {
     bottom: HEAD_TOP + rows.length - 1,
   };
 }
-
-interface Ramp {
-  base: string;
-  dark: string;
-  darker: string;
-  light: string;
-}
-const ramp = (c: string): Ramp => ({
-  base: c,
-  dark: shade(c, -0.45),
-  darker: shade(c, -0.85),
-  light: shade(c, 0.55),
-});
-
-/* ------------------------------------------------------------------ body */
-
-function torsoHw(y: number) {
-  if (y === 23) return 4;
-  if (y >= 24 && y <= 31) return 5;
-  return 0;
-}
-const inTorso = (x: number, y: number) => dxOf(x) < torsoHw(y);
-const inArm = (x: number, y: number) => {
-  const d = dxOf(x);
-  return y >= 24 && y <= 30 && (d === 5 || d === 6) && !(y === 24 && d === 6);
-};
-const inLeg = (x: number, y: number) => {
-  const d = dxOf(x);
-  return y >= 32 && y <= 35 && d >= 1 && d <= 3;
-};
-const inShoe = (x: number, y: number) => {
-  const d = dxOf(x);
-  return (y === 35 && d >= 1 && d <= 3) || (y === 36 && d >= 1 && d <= 4);
-};
-
-interface OutfitColors {
-  c: Ramp;
-  skin: Ramp;
-}
-
-type OutfitPainter = (cv: PixelCanvas, k: OutfitColors) => void;
-
-/** Fills body regions with a color function; arms end in hands (skin). */
-function paintBody(
-  cv: PixelCanvas,
-  k: OutfitColors,
-  f: {
-    torso: (x: number, y: number) => string;
-    sleeve?: (x: number, y: number) => string | null; // null = skin
-    legs?: (x: number, y: number) => string | null;
-    shoes?: (x: number, y: number) => string;
-    hips?: (x: number, y: number) => string;
-  },
-) {
-  for (let y = 22; y < H; y++) {
-    for (let x = 0; x < W; x++) {
-      if (inTorso(x, y)) cv.set(x, y, f.torso(x, y), 'body');
-      else if (inArm(x, y)) {
-        const handRow = y >= 29;
-        const s = handRow ? null : f.sleeve ? f.sleeve(x, y) : f.torso(x, y);
-        // shade the outer arm column slightly
-        const skin = dxOf(x) === 6 ? k.skin.base : shade(k.skin.base, -0.12);
-        cv.set(x, y, s ?? skin, s ? 'body' : 'skin');
-      } else if (y === 31 && dxOf(x) < 5 && f.hips)
-        cv.set(x, y, f.hips(x, y), 'body');
-      else if (inShoe(x, y))
-        cv.set(x, y, f.shoes ? f.shoes(x, y) : '#3b2f3a', 'body');
-      else if (inLeg(x, y)) {
-        const c = f.legs ? f.legs(x, y) : null;
-        cv.set(
-          x,
-          y,
-          c ?? (dxOf(x) === 3 ? shade(k.skin.base, -0.15) : k.skin.base),
-          c ? 'body' : 'skin',
-        );
-      }
-    }
-  }
-  // neck
-  cv.symSpan(0, 1, 22, k.skin.dark, 'skin');
-}
-
-const denim = ramp('#4a6fa5');
-
-const OUTFIT_PAINTERS: Record<string, OutfitPainter> = {
-  wetsuit(cv, k) {
-    const stripe = '#2ed3c6';
-    paintBody(cv, k, {
-      torso: (x, y) => {
-        const d = dxOf(x);
-        if (y === 23 && d >= 2) return k.c.dark;
-        if (y === 26) return stripe;
-        if (d === 0 && y >= 24 && y <= 29) return k.c.light; // zipper
-        return d === 4 ? k.c.dark : k.c.base;
-      },
-      sleeve: (_x, y) => (y === 26 ? stripe : k.c.base),
-      hips: () => k.c.dark,
-      legs: (x, y) => (y === 33 && dxOf(x) === 3 ? stripe : k.c.base),
-      shoes: (x, y) => (y === 36 ? '#1b8c86' : stripe),
-    });
-    // flippers
-    cv.symSpan(1, 5, 37, '#1b8c86', 'body');
-  },
-  hoodie(cv, k) {
-    paintBody(cv, k, {
-      torso: (x, y) => {
-        const d = dxOf(x);
-        if (y === 23) return k.c.dark;
-        if (d === 1 && (y === 24 || y === 25)) return '#f6f1e8'; // strings
-        if (y >= 28 && y <= 30 && d <= 3)
-          return y === 28 ? k.c.dark : shade(k.c.base, -0.2);
-        if (y === 31) return k.c.dark;
-        return d === 4 ? shade(k.c.base, -0.25) : k.c.base;
-      },
-      legs: (x) => (dxOf(x) === 3 ? '#3a3f58' : '#4b5172'),
-      shoes: (_x, y) => (y === 36 ? '#d7d2cc' : '#ffffff'),
-    });
-    // hood bunched behind the neck
-    cv.symSpan(2, 5, 22, k.c.dark, 'body');
-  },
-  tee(cv, k) {
-    paintBody(cv, k, {
-      torso: (x, y) => {
-        const d = dxOf(x);
-        if (y === 23 && d <= 1) return k.skin.base;
-        if (y >= 30) return denim.dark;
-        if (d === 4) return shade(k.c.base, -0.25);
-        return k.c.base;
-      },
-      sleeve: (_x, y) => (y <= 25 ? k.c.base : null),
-      hips: (x) => (dxOf(x) === 0 ? denim.dark : denim.base),
-      legs: (x) => (dxOf(x) === 3 ? denim.dark : denim.base),
-      shoes: (_x, y) => (y === 36 ? '#e44d5f' : '#ffffff'),
-    });
-  },
-  sailor(cv, k) {
-    const white = '#f7f4ee';
-    const red = '#e0384f';
-    paintBody(cv, k, {
-      torso: (x, y) => {
-        const d = dxOf(x);
-        if (y <= 25 && d >= 4 - (y - 23)) return k.c.base; // big collar
-        if (y === 24 && d <= 1) return k.c.base;
-        if ((y === 25 || y === 26) && d <= 1) return red; // bow
-        if (y === 27 && d === 1) return shade(red, -0.4);
-        if (y >= 30) return d % 2 === 0 ? k.c.base : k.c.dark; // pleated skirt
-        return d === 4 ? '#dcd6cc' : white;
-      },
-      sleeve: (_x, y) => (y === 28 ? k.c.base : white),
-      hips: (x) => (dxOf(x) % 2 === 0 ? k.c.base : k.c.dark),
-      shoes: (_x, y) => (y === 36 ? '#2a2230' : '#3d3346'),
-    });
-    // skirt flare
-    for (const y of [31, 32]) {
-      cv.sym(5, y, k.c.dark, 'body');
-      cv.sym(4, y, k.c.base, 'body');
-    }
-    cv.symSpan(1, 3, 34, '#f7f4ee', 'body'); // socks
-  },
-  overalls(cv, k) {
-    const shirt = '#f6efe2';
-    paintBody(cv, k, {
-      torso: (x, y) => {
-        const d = dxOf(x);
-        if (y >= 26) {
-          if (y === 27 && d === 2) return '#ffd166'; // buttons
-          if (y === 28 && d <= 1) return k.c.dark; // bib pocket
-          return d === 4 ? k.c.dark : k.c.base;
-        }
-        if (d === 2 || d === 3) return k.c.base; // straps
-        return y === 23 ? '#e6dccb' : shirt;
-      },
-      sleeve: (x, y) => (y <= 26 ? (dxOf(x) === 6 ? shirt : '#e6dccb') : null),
-      hips: () => k.c.dark,
-      legs: (x) => (dxOf(x) === 3 ? k.c.dark : k.c.base),
-      shoes: (_x, y) => (y === 36 ? '#5a3a24' : '#7a4f30'),
-    });
-  },
-  sweater(cv, k) {
-    const knit = '#f4ecdc';
-    const knitD = '#ddd1bb';
-    paintBody(cv, k, {
-      torso: (x, y) => {
-        const d = dxOf(x);
-        if (y === 23) return knitD;
-        if (y === 27 || y === 28) {
-          // snowflake band
-          return (d + y) % 3 === 0 ? '#ffffff' : k.c.base;
-        }
-        if (y === 31) return d % 2 ? knitD : knit;
-        return (x + y) % 4 === 0 ? knitD : knit;
-      },
-      sleeve: (x, y) => (y === 28 ? knitD : (x + y) % 4 === 0 ? knitD : knit),
-      legs: (x) => (dxOf(x) === 3 ? '#4d5b7c' : '#5e6d92'),
-      shoes: (_x, y) => (y === 36 ? '#b98a5a' : '#d8b07c'),
-    });
-  },
-  pajamas(cv, k) {
-    const star = '#ffe27a';
-    const pj = (x: number, y: number) => {
-      if ((x * 7 + y * 3) % 11 === 0) return star;
-      return dxOf(x) === 4 ? k.c.dark : k.c.base;
-    };
-    paintBody(cv, k, {
-      torso: (x, y) => {
-        const d = dxOf(x);
-        if (y === 23 && d >= 2) return k.c.light;
-        if (d === 0 && y >= 24 && y <= 30 && y % 2 === 0) return k.c.light;
-        return pj(x, y);
-      },
-      legs: (x, y) => pj(x, y),
-      hips: (x, y) => pj(x, y),
-      shoes: (_x, y) => (y === 36 ? '#f2a7c3' : '#ffd0e1'),
-    });
-  },
-  dress(cv, k) {
-    paintBody(cv, k, {
-      torso: (x, y) => {
-        const d = dxOf(x);
-        if (y === 23 && d <= 2) return '#ffffff';
-        if (y === 27) return k.c.dark; // waist
-        if (y >= 28 && (d + y) % 5 === 0) return k.c.light; // dots
-        return d === 4 ? k.c.dark : k.c.base;
-      },
-      sleeve: (_x, y) => (y <= 25 ? k.c.light : null),
-      hips: (x) => (dxOf(x) === 4 ? k.c.dark : k.c.base),
-      shoes: (_x, y) => (y === 36 ? '#a12a3d' : '#d43c55'),
-    });
-    for (let y = 29; y <= 33; y++) {
-      const flare = 5 + Math.min(2, Math.floor((y - 29) / 2));
-      for (let d = 0; d <= flare; d++) {
-        const c =
-          d === flare ? k.c.dark : (d + y) % 5 === 0 ? k.c.light : k.c.base;
-        cv.sym(d, y, c, 'body');
-      }
-    }
-    cv.symSpan(0, 7, 33, k.c.dark, 'body');
-  },
-  puffer(cv, k) {
-    const fur = '#fbf6ee';
-    paintBody(cv, k, {
-      torso: (x, y) => {
-        const d = dxOf(x);
-        if (y % 2 === 1 && y > 23) return k.c.dark; // quilting seams
-        if (d === 0 && y > 23) return k.c.dark;
-        return d >= 4 ? shade(k.c.base, -0.2) : k.c.light;
-      },
-      sleeve: (_x, y) => (y % 2 === 1 ? k.c.dark : k.c.base),
-      legs: (x) => (dxOf(x) === 3 ? '#2f2b3a' : '#3d3849'),
-      shoes: (_x, y) => (y === 36 ? '#5a4636' : '#7d6350'),
-      hips: () => k.c.dark,
-    });
-    // puffy shoulders
-    cv.sym(5, 24, k.c.base, 'body');
-    // fluffy fur collar
-    cv.symSpan(0, 5, 23, fur, 'body');
-    cv.symSpan(2, 5, 22, fur, 'body');
-    cv.sym(5, 24, '#ece3d6', 'body');
-    cv.sym(3, 21, fur, 'body');
-  },
-  yukata(cv, k) {
-    const obi = shade(k.c.base, -0.6);
-    const inner = '#fff6ea';
-    paintBody(cv, k, {
-      torso: (x, y) => {
-        const d = dxOf(x);
-        if (y === 28 || y === 29) return y === 28 ? '#f2c14e' : obi;
-        if (y < 28 && x >= 16 && d <= 26 - y && d >= 24 - y) return inner; // crossed collar
-        if (y < 28 && x < 16 && d === 27 - y) return inner;
-        if ((x + 2 * y) % 7 === 0) return k.c.light; // pattern
-        return d === 4 ? k.c.dark : k.c.base;
-      },
-      sleeve: (x, y) => ((x + 2 * y) % 7 === 0 ? k.c.light : k.c.base),
-      hips: () => k.c.base,
-      legs: (x, y) =>
-        y <= 34
-          ? (x + 2 * y) % 7 === 0
-            ? k.c.light
-            : dxOf(x) === 3
-              ? k.c.dark
-              : k.c.base
-          : null,
-      shoes: (_x, y) => (y === 36 ? '#6b4a2e' : '#e9d9c2'),
-    });
-    // wide sleeves
-    for (let y = 25; y <= 28; y++)
-      cv.sym(7, y, y === 28 ? k.c.dark : k.c.base, 'body');
-    // robe closes between the legs
-    cv.symSpan(0, 3, 32, k.c.base, 'body');
-    cv.symSpan(0, 3, 33, k.c.base, 'body');
-    cv.symSpan(0, 3, 34, k.c.dark, 'body');
-  },
-  astronaut(cv, k) {
-    const suit = '#f3f5fa';
-    const suitD = '#c9cfdc';
-    paintBody(cv, k, {
-      torso: (x, y) => {
-        const d = dxOf(x);
-        if (y === 23) return suitD;
-        if (y >= 25 && y <= 28 && d <= 2) {
-          if (y === 25) return k.c.base;
-          if (y === 26 && x === 14) return '#ff5d73';
-          if (y === 26 && x === 16) return '#2ed3c6';
-          if (y === 27 && x === 17) return '#ffd166';
-          return '#d7dce8';
-        }
-        if (y === 30) return k.c.base; // belt
-        return d === 4 ? suitD : suit;
-      },
-      sleeve: (_x, y) => (y === 27 ? k.c.base : suit),
-      hips: () => suitD,
-      legs: (x) => (dxOf(x) === 3 ? suitD : suit),
-      shoes: (_x, y) => (y === 36 ? '#6d7486' : '#9aa1b3'),
-    });
-    // gloves
-    cv.symSpan(5, 6, 29, suitD, 'body');
-    cv.symSpan(5, 6, 30, suitD, 'body');
-    // collar ring
-    cv.symSpan(0, 4, 23, '#9aa1b3', 'body');
-  },
-  box(cv, k) {
-    // A cardboard box, like the one Valko sits in. Hands rest on the rim.
-    const card = k.c;
-    paintBody(cv, k, {
-      torso: () => k.c.base,
-      legs: () => k.c.base,
-    });
-    for (let y = 26; y <= 37; y++) {
-      for (let d = 0; d <= 8; d++) {
-        let c = d === 8 ? card.dark : card.base;
-        if (y === 26) c = card.darker; // inner rim shadow
-        if (y === 27) c = card.light;
-        if (d >= 6 && d <= 7 && y > 27) c = shade(card.base, -0.18);
-        if (y === 37) c = card.dark;
-        if (d === 0 && y >= 28 && y <= 31) c = '#e8d3a6'; // tape
-        cv.sym(d, y, c, 'box');
-      }
-    }
-    // open flaps
-    cv.sprite(
-      3,
-      23,
-      ['..##', '.##.', '##..'],
-      { '#': card.light },
-      { tag: 'box' },
-    );
-    cv.sprite(
-      25,
-      23,
-      ['##..', '.##.', '..##'],
-      { '#': card.light },
-      { tag: 'box' },
-    );
-    cv.sym(8, 26, card.dark, 'box');
-    // little paws on the rim
-    for (const x of [11, 12, 19, 20]) cv.set(x, 27, k.skin.base, 'skin');
-    for (const x of [11, 12, 19, 20]) cv.set(x, 26, k.skin.light, 'skin');
-    // a printed fragile heart
-    cv.sprite(
-      18,
-      31,
-      ['#.#', '###', '.#.'],
-      { '#': '#e0566e' },
-      { tag: 'box' },
-    );
-  },
-};
 
 /* ------------------------------------------------------------------ hair */
 
@@ -1078,6 +734,45 @@ const ACC_FRONT: Record<string, AccPainter> = {
 
 export type EyeMode = 'open' | 'closed' | 'happy';
 
+/** Extra leg rows per height (rows are duplicated/removed at the shin). */
+const HEIGHT_EXTRA: Record<BodyHeight, number> = {
+  short: -1,
+  regular: 0,
+  tall: 2,
+};
+const SHIN_ROW = 33;
+/** Final downward shift = BASE_SHIFT − extra, so feet line up for everyone. */
+const BASE_SHIFT = 3;
+
+export function heightShift(look: Pick<AvatarLook, 'height'>): number {
+  return BASE_SHIFT - (HEIGHT_EXTRA[look.height ?? 'regular'] ?? 0);
+}
+
+/** Which separate pieces actually show with this top. */
+export function resolvePieces(look: AvatarLook) {
+  const top = getOutfit(look.outfit);
+  const meta = TOP_META[look.outfit] ?? {};
+  const layered = !top?.noLayers;
+  const pick = (
+    chosen: string | undefined,
+    fallback: [string, string] | undefined,
+    color: string | undefined,
+  ): [string, string] | undefined => {
+    if (!layered) return undefined;
+    if (chosen && chosen !== AUTO && chosen !== NONE)
+      return [chosen, color ?? '#ffffff'];
+    return fallback;
+  };
+  return {
+    bottom: top?.onePiece
+      ? undefined
+      : pick(look.bottom, meta.bottom, look.bottomColor),
+    shoes: pick(look.shoes, meta.shoes, look.shoesColor),
+    outer:
+      layered && look.outer && look.outer !== NONE ? look.outer : undefined,
+  };
+}
+
 export function renderLook(
   look: AvatarLook,
   eyeMode: EyeMode = 'open',
@@ -1085,13 +780,40 @@ export function renderLook(
   const cv = new PixelCanvas();
   const head = makeHead(look.face);
   const skin = ramp(look.skin);
+  const build: BodyBuild = look.build ?? 'regular';
+  const geo = GEO[build] ?? GEO.regular;
+  const pieces = resolvePieces(look);
+  const outer = pieces.outer ? OUTER_SPECS[pieces.outer] : undefined;
+  const kit: Kit = {
+    c: ramp(look.outfitColor),
+    skin,
+    b: ramp(pieces.bottom?.[1] ?? look.bottomColor ?? '#4a6fa5'),
+    s: ramp(pieces.shoes?.[1] ?? look.shoesColor ?? '#ffffff'),
+    o: ramp(look.outerColor ?? '#c0392b'),
+    bottom: pieces.bottom ? BOTTOM_SPECS[pieces.bottom[0]] : undefined,
+    shoes: pieces.shoes ? SHOE_SPECS[pieces.shoes[0]] : undefined,
+  };
 
+  // capes and wings hang behind the hair and the body
+  outer?.behind?.(cv, kit, geo);
   drawHair('back', cv, look, head);
   if (look.items.includes('cat-ears')) ACC_BEHIND['cat-ears'](cv, look, head);
 
-  const paint = OUTFIT_PAINTERS[look.outfit] ?? OUTFIT_PAINTERS.wetsuit;
-  paint(cv, { c: ramp(look.outfitColor), skin });
-  if (look.items.includes('scarf')) ACC_BEHIND.scarf(cv, look, head);
+  // body layer: top + bottom + shoes + outerwear (+ scarf), then reshaped
+  const body = new PixelCanvas();
+  const paint = TOPS[look.outfit] ?? TOPS.wetsuit;
+  paint(body, kit);
+  outer?.front?.(body, kit);
+  if (look.items.includes('scarf')) ACC_BEHIND.scarf(body, look, head);
+  if (build !== 'regular') {
+    const shaped = new PixelCanvas();
+    reshape(body, build, shaped);
+    buildDetails(shaped, build, Boolean(TOP_META[look.outfit]?.fitted));
+    cv.over(shaped);
+  } else {
+    cv.over(body);
+  }
+  if (look.outfit === 'box') drawBox(cv, kit, geo);
 
   drawFace(cv, look, head);
   drawEyes(cv, look, eyeMode);
@@ -1100,12 +822,30 @@ export function renderLook(
 
   for (const key of look.items) ACC_FRONT[key]?.(cv, look, head);
 
+  const extra = HEIGHT_EXTRA[look.height ?? 'regular'] ?? 0;
+  if (extra > 0) cv.insertRows(SHIN_ROW, extra);
+  else if (extra < 0) cv.deleteRow(SHIN_ROW);
+  cv.shiftDown(heightShift(look));
+
   cv.outline();
   return cv;
 }
 
-/** Thumbnails crop to the head; full body otherwise. viewBox strings. */
-export const VIEWBOX_FULL = `0 0 ${W} ${H - 1}`;
-export const VIEWBOX_HEAD = '3 -1 26 25';
+export type AvatarCrop = 'full' | 'head' | 'legs';
+
+/** SVG viewBox for a look: full body, the head (thumbnails) or the legs. */
+export function viewBoxFor(
+  look: Pick<AvatarLook, 'height'>,
+  crop: AvatarCrop = 'full',
+): [number, number, number, number] {
+  const dy = heightShift(look);
+  if (crop === 'head') return [3, dy - 1, 26, 25];
+  if (crop === 'legs') return [5, dy + 25, 22, H - dy - 25];
+  return [0, 0, W, H];
+}
+
+/** Back-compat strings (regular height). */
+export const VIEWBOX_FULL = `0 0 ${W} ${H}`;
+export const VIEWBOX_HEAD = `3 ${BASE_SHIFT - 1} 26 25`;
 
 export { H as GRID_H, W as GRID_W };

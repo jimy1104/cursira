@@ -1,12 +1,18 @@
 // Coins, XP/levels, the item shop and profile edits. Pure functions on
 // ProgressRecord – no I/O, unit tested in __tests__/economy.test.ts.
 import {
+  AUTO,
+  getPiece,
   getShopItem,
+  KIND_FIELD,
+  NONE,
   ownsItem,
   sanitizeLook,
   sanitizeRoom,
   toggleAccessory,
   VALKO_LOOK,
+  withItem,
+  withoutItem,
 } from '../avatar/catalog';
 import { normalizeHex } from '../color';
 import type { AvatarLook, RewardGrant, RoomStyle } from '../types';
@@ -152,7 +158,7 @@ export function buyItem(
 }
 
 export function currentLook(record: ProgressRecord): AvatarLook {
-  return record.avatar.look ?? VALKO_LOOK;
+  return sanitizeLook(record.avatar.look ?? VALKO_LOOK);
 }
 
 function withLook(record: ProgressRecord, look: AvatarLook): ProgressRecord {
@@ -178,7 +184,16 @@ export function equipItem(
       outfit: equipped ? shopItem.key : 'wetsuit',
     });
   }
-  return withLook(record, toggleAccessory(look, shopItem.key, equipped));
+  if (shopItem.kind === 'item')
+    return withLook(record, toggleAccessory(look, shopItem.key, equipped));
+  // bottoms/shoes fall back to 'auto', layers and pets to 'none'; taking off
+  // something that isn't on is a no-op.
+  if (!equipped && look[KIND_FIELD[shopItem.kind].field] !== shopItem.key)
+    return record;
+  return withLook(
+    record,
+    equipped ? withItem(look, shopItem) : withoutItem(look, shopItem),
+  );
 }
 
 export interface ProfilePatch {
@@ -210,12 +225,19 @@ export function updateProfile(
     next = { ...next, displayName: name || undefined };
   }
   if (patch.look) {
-    for (const key of [
-      ...(patch.look.items ?? []),
-      patch.look.outfit ? `@${patch.look.outfit}` : '',
-    ]) {
-      if (!key) continue;
-      const id = key.startsWith('@') ? `outfit:${key.slice(1)}` : `item:${key}`;
+    const ids = [
+      ...(patch.look.items ?? []).map((k) => `item:${k}`),
+      patch.look.outfit ? `outfit:${patch.look.outfit}` : '',
+    ];
+    for (const kind of Object.keys(KIND_FIELD) as (keyof typeof KIND_FIELD)[]) {
+      const key = patch.look[KIND_FIELD[kind].field];
+      if (typeof key === 'string' && key !== AUTO && key !== NONE) {
+        const piece = getPiece(kind, key);
+        if (piece) ids.push(piece.id);
+      }
+    }
+    for (const id of ids) {
+      if (!id) continue;
       if (getShopItem(id) && !ownsItem(next.ownedItemIds, id)) {
         throw new RewardError(
           `${getShopItem(id)?.label} isn't yours yet — buy it in the shop.`,

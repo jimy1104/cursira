@@ -22,6 +22,20 @@ const lookSchema = z
     outfit: z.string().max(30),
     outfitColor: hex,
     items: z.array(z.string().max(30)).max(10),
+    // avatar-v2: body, separate pieces, pet (unknown ids are coerced by
+    // sanitizeLook; premium ones are ownership-checked in updateProfile)
+    build: z.string().max(20),
+    height: z.string().max(20),
+    bottom: z.string().max(30),
+    bottomColor: hex,
+    shoes: z.string().max(30),
+    shoesColor: hex,
+    outer: z.string().max(30),
+    outerColor: hex,
+    pet: z.string().max(30),
+    petNames: z
+      .record(z.string().max(30), z.string().max(40))
+      .refine((r) => Object.keys(r).length <= 40, 'Too many pet names'),
   })
   .partial();
 

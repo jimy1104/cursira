@@ -6,6 +6,7 @@ import { usePathname } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
 import { PixelAvatar } from '@/components/learn/avatar/pixel-avatar';
 import { PixelCoin } from '@/components/learn/avatar/pixel-coin';
+import { PixelPet } from '@/components/learn/avatar/pixel-pet';
 import { onReward, postLearner, useLearner } from '@/components/learn/avatar/use-learner';
 import { VALKO_LOOK } from '@/lib/learn/avatar/catalog';
 import { onOcean } from '@/lib/learn/ocean-events';
@@ -75,6 +76,11 @@ function WalletChip() {
       <span className="relative flex size-9 items-end justify-center overflow-hidden rounded-full bg-gradient-to-b from-[#bfe9ff] to-[#7cc4ef] ring-2 ring-white/70">
         <PixelAvatar look={look} size={38} crop="head" animate jumpKey={jump} />
       </span>
+      {look.pet && look.pet !== 'none' && (
+        <span className="pointer-events-none absolute -bottom-1.5 -left-2.5 drop-shadow" aria-hidden>
+          <PixelPet pet={look.pet} size={20} />
+        </span>
+      )}
       <span className="absolute -bottom-1 left-6 rounded-full bg-gradient-to-br from-[#ffd25a] to-[#ff9f43] px-1 text-[9px] font-black leading-[14px] text-amber-950 ring-2 ring-[#08203c]">
         {level}
       </span>

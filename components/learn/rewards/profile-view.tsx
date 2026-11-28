@@ -3,7 +3,10 @@
 import { AnimatePresence, motion } from 'framer-motion';
 import Link from 'next/link';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { CharacterStage } from '@/components/learn/avatar/character-stage';
+import {
+  CharacterStage,
+  type StagePet,
+} from '@/components/learn/avatar/character-stage';
 import {
   type CreatorTab,
   CreatorPanel,
@@ -20,6 +23,8 @@ import {
 } from '@/components/learn/avatar/use-learner';
 import {
   DEFAULT_ROOM,
+  NONE,
+  petName,
   randomLook,
   VALKO_LOOK,
 } from '@/lib/learn/avatar/catalog';
@@ -195,6 +200,18 @@ export function ProfileView() {
     }
   }
 
+  async function renamePet(name: string) {
+    const key = savedLook?.pet;
+    if (!key || key === NONE) return;
+    const petNames = { ...savedLook?.petNames, [key]: name };
+    if (draft) setDraft({ ...draft, petNames: { ...draft.petNames, [key]: name } });
+    const ok = await saveProfile({ look: { petNames } });
+    if (ok) {
+      setJump((j) => j + 1);
+      flash(`Say hi to ${name.trim()}! 💖`);
+    }
+  }
+
   async function saveName(name: string) {
     setNameDraft(null);
     if (name.trim() === (progress?.displayName ?? '')) return;
@@ -285,6 +302,14 @@ export function ProfileView() {
   }
 
   const displayName = progress.displayName || 'Little diver';
+  const stagePet: StagePet | null =
+    look.pet && look.pet !== NONE
+      ? {
+          key: look.pet,
+          name: petName(look),
+          onRename: savedLook?.pet === look.pet ? renamePet : undefined,
+        }
+      : null;
   const studioTabs: { id: StudioTab; label: string; icon: string }[] = [
     { id: 'look', label: 'Look', icon: '🪞' },
     { id: 'room', label: 'Room', icon: '🎨' },
@@ -323,6 +348,7 @@ export function ProfileView() {
                   room={room}
                   size={stageSize}
                   jumpKey={jump}
+                  pet={stagePet}
                   onCharacterTap={() => setJump((j) => j + 1)}
                   medals={{
                     equipped,
@@ -617,7 +643,14 @@ export function ProfileView() {
             className="fixed bottom-[92px] right-3 z-40 overflow-hidden rounded-[22px] shadow-[0_12px_30px_rgba(0,0,0,0.45)] ring-[3px] ring-white lg:hidden"
             aria-label="Live preview – back to your character"
           >
-            <CharacterStage look={look} room={room} size={66} jumpKey={jump} className="h-[112px] w-[96px]" />
+            <CharacterStage
+              look={look}
+              room={room}
+              size={stagePet ? 52 : 66}
+              jumpKey={jump}
+              pet={stagePet ? { key: stagePet.key, name: stagePet.name } : null}
+              className="h-[112px] w-[96px]"
+            />
           </motion.button>
         )}
       </AnimatePresence>

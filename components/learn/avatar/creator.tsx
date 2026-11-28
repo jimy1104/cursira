@@ -3,33 +3,55 @@
 import { AnimatePresence, motion } from 'framer-motion';
 import { useState } from 'react';
 import {
+  AUTO,
+  BOTTOM_COLORS,
+  BOTTOMS,
+  BUILDS,
   EYE_COLORS,
   EYES,
   FACE_SHAPES,
+  getOutfit,
   HAIR_COLORS,
   HAIRSTYLES,
+  HEIGHTS,
   ITEMS,
+  isEquipped,
+  MAX_PET_NAME,
   MOUTHS,
+  NONE,
+  OUTERS,
   OUTFIT_COLORS,
   OUTFITS,
   ownsItem,
+  PETS,
+  petName,
+  SHOE_COLORS,
+  SHOES,
   SKIN_TONES,
   type ShopItem,
-  toggleAccessory,
+  sanitizePetNames,
+  withItem,
+  withoutItem,
 } from '@/lib/learn/avatar/catalog';
 import { normalizeHex } from '@/lib/learn/color';
 import type { AvatarLook } from '@/lib/learn/types';
 import { ColorStudio, SwatchRow } from './color-tools';
 import { ItemCard, type ItemState } from './item-card';
 import { PixelAvatar } from './pixel-avatar';
+import { PixelPet } from './pixel-pet';
 
 export const CREATOR_TABS = [
   { id: 'face', label: 'Face' },
   { id: 'skin', label: 'Skin' },
+  { id: 'body', label: 'Body' },
   { id: 'eyes', label: 'Eyes' },
   { id: 'hair', label: 'Hair' },
-  { id: 'outfit', label: 'Outfit' },
+  { id: 'outfit', label: 'Tops' },
+  { id: 'bottoms', label: 'Bottoms' },
+  { id: 'shoes', label: 'Shoes' },
+  { id: 'layers', label: 'Layers' },
   { id: 'items', label: 'Items' },
+  { id: 'pets', label: 'Pets' },
 ] as const;
 export type CreatorTab = (typeof CREATOR_TABS)[number]['id'];
 
@@ -165,19 +187,60 @@ export function itemState(
   owned: string[],
   coins: number,
 ): ItemState {
-  const on =
-    item.kind === 'outfit'
-      ? look.outfit === item.key
-      : look.items.includes(item.key);
-  if (on) return 'equipped';
+  if (isEquipped(look, item)) return 'equipped';
   if (ownsItem(owned, item.id)) return 'owned';
   return coins >= item.price ? 'buyable' : 'locked';
 }
 
-export function previewWith(look: AvatarLook, item: ShopItem): AvatarLook {
-  return item.kind === 'outfit'
-    ? { ...look, outfit: item.key }
-    : toggleAccessory(look, item.key, true);
+export const previewWith = withItem;
+
+/** Card thumbnail: accessories crop to the head, bottoms/shoes to the legs. */
+export function cardCrop(item: ShopItem): 'full' | 'head' | 'legs' {
+  if (item.kind === 'item') return 'head';
+  if (item.kind === 'bottom' || item.kind === 'shoes') return 'legs';
+  return 'full';
+}
+
+/** The look shown on a card: just that piece, on top of the current look. */
+export function cardPreview(look: AvatarLook, item: ShopItem): AvatarLook {
+  const base = { ...look, items: item.kind === 'item' ? [] : look.items };
+  // bottoms/shoes need a top that shows them (not the box / a one-piece)
+  if (
+    (item.kind === 'bottom' || item.kind === 'shoes' || item.kind === 'outer') &&
+    (getOutfit(look.outfit)?.noLayers ||
+      (item.kind === 'bottom' && getOutfit(look.outfit)?.onePiece))
+  )
+    base.outfit = 'tee';
+  return withItem(base, item);
+}
+
+/** "Auto" / "None" tile for the separate-piece tabs. */
+function EmptyPieceTile({
+  selected,
+  label,
+  onClick,
+}: {
+  selected: boolean;
+  label: string;
+  onClick: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      aria-pressed={selected}
+      className={`flex min-h-[150px] flex-col items-center justify-center gap-1 rounded-[18px] border-2 border-dashed px-2 text-center text-xs font-extrabold transition ${
+        selected
+          ? 'border-emerald-400 bg-emerald-400/10 text-emerald-200'
+          : 'border-white/20 text-white/60 hover:border-white/40 hover:text-white'
+      }`}
+    >
+      <span className="text-2xl" aria-hidden>
+        {selected ? '✓' : '↺'}
+      </span>
+      {label}
+    </button>
+  );
 }
 
 /**
@@ -213,36 +276,44 @@ export function CreatorPanel({
     <PixelAvatar look={l} size={58} crop="head" animate={false} />
   );
 
-  const shopCards = (items: ShopItem[]) => (
+  const shopCards = (items: ShopItem[], lead?: React.ReactNode) => (
     <div className="grid grid-cols-3 gap-2.5 sm:grid-cols-4">
+      {lead}
       {items.map((it) => {
         const state = itemState(look, it, ownedIds, coins);
         return (
           <ItemCard
             key={it.id}
             item={it}
-            crop={it.kind === 'item' ? 'head' : 'full'}
-            preview={previewWith(
-              { ...look, items: it.kind === 'item' ? [] : look.items },
-              it,
-            )}
+            crop={cardCrop(it)}
+            preview={cardPreview(look, it)}
             state={state}
             coins={coins}
             onBuy={async () => {
               const ok = await onBuy(it.id);
-              if (ok) onLook(previewWith(look, it));
+              if (ok) onLook(withItem(look, it));
               return ok;
             }}
-            onEquip={() => onLook(previewWith(look, it))}
+            onEquip={() => onLook(withItem(look, it))}
             onRemove={
-              it.kind === 'item'
-                ? () => onLook(toggleAccessory(look, it.key, false))
+              it.kind !== 'outfit'
+                ? () => onLook(withoutItem(look, it))
                 : undefined
             }
           />
         );
       })}
     </div>
+  );
+  const top = getOutfit(look.outfit);
+  const layerHint = (what: string) =>
+    top?.noLayers ? (
+      <p className="rounded-2xl bg-amber-300/10 px-3 py-2 text-xs font-semibold text-amber-100/90 ring-1 ring-amber-200/20">
+        {top.label} covers everything – pick another top to show {what}.
+      </p>
+    ) : null;
+  const full = (l: AvatarLook) => (
+    <PixelAvatar look={l} size={52} animate={false} />
   );
 
   return (
@@ -371,6 +442,39 @@ export function CreatorPanel({
             </Section>
           )}
 
+          {tab === 'body' && (
+            <>
+              <Section title="Build">
+                <div className="grid grid-cols-3 gap-2.5 sm:grid-cols-5">
+                  {BUILDS.map((b) => (
+                    <OptionTile
+                      key={b.id}
+                      label={b.label}
+                      selected={(look.build ?? 'regular') === b.id}
+                      onClick={() => set({ build: b.id })}
+                    >
+                      {full({ ...look, build: b.id })}
+                    </OptionTile>
+                  ))}
+                </div>
+              </Section>
+              <Section title="Height">
+                <div className="grid grid-cols-3 gap-2.5">
+                  {HEIGHTS.map((h) => (
+                    <OptionTile
+                      key={h.id}
+                      label={h.label}
+                      selected={(look.height ?? 'regular') === h.id}
+                      onClick={() => set({ height: h.id })}
+                    >
+                      {full({ ...look, height: h.id })}
+                    </OptionTile>
+                  ))}
+                </div>
+              </Section>
+            </>
+          )}
+
           {tab === 'eyes' && (
             <>
               <Section title="Eye color">
@@ -441,7 +545,90 @@ export function CreatorPanel({
                   label="Outfit color"
                 />
               </Section>
-              <Section title="Outfits">{shopCards(OUTFITS)}</Section>
+              <Section title="Tops & outfits">{shopCards(OUTFITS)}</Section>
+            </>
+          )}
+
+          {tab === 'bottoms' && (
+            <>
+              {layerHint('bottoms')}
+              {top?.onePiece && !top.noLayers && (
+                <p className="rounded-2xl bg-sky-300/10 px-3 py-2 text-xs font-semibold text-sky-100/90 ring-1 ring-sky-200/20">
+                  {top.label} is one piece – bottoms show with other tops.
+                </p>
+              )}
+              <Section title="Bottoms color">
+                <ColorLine
+                  colors={BOTTOM_COLORS}
+                  value={look.bottomColor ?? BOTTOM_COLORS[0]}
+                  onPick={(c) => set({ bottomColor: c })}
+                  recent={recent}
+                  onRecent={onRecent}
+                  label="Bottoms color"
+                />
+              </Section>
+              <Section title="Bottoms">
+                {shopCards(
+                  BOTTOMS,
+                  <EmptyPieceTile
+                    label="Outfit's own"
+                    selected={(look.bottom ?? AUTO) === AUTO}
+                    onClick={() => set({ bottom: AUTO })}
+                  />,
+                )}
+              </Section>
+            </>
+          )}
+
+          {tab === 'shoes' && (
+            <>
+              {layerHint('shoes')}
+              <Section title="Shoes color">
+                <ColorLine
+                  colors={SHOE_COLORS}
+                  value={look.shoesColor ?? SHOE_COLORS[0]}
+                  onPick={(c) => set({ shoesColor: c })}
+                  recent={recent}
+                  onRecent={onRecent}
+                  label="Shoes color"
+                />
+              </Section>
+              <Section title="Shoes">
+                {shopCards(
+                  SHOES,
+                  <EmptyPieceTile
+                    label="Outfit's own"
+                    selected={(look.shoes ?? AUTO) === AUTO}
+                    onClick={() => set({ shoes: AUTO })}
+                  />,
+                )}
+              </Section>
+            </>
+          )}
+
+          {tab === 'layers' && (
+            <>
+              {layerHint('layers')}
+              <Section title="Layer color">
+                <ColorLine
+                  colors={OUTFIT_COLORS}
+                  value={look.outerColor ?? OUTFIT_COLORS[0]}
+                  onPick={(c) => set({ outerColor: c })}
+                  recent={recent}
+                  onRecent={onRecent}
+                  label="Layer color"
+                />
+              </Section>
+              <Section title="Jackets, capes & more">
+                {shopCards(
+                  OUTERS,
+                  <EmptyPieceTile
+                    label="No layer"
+                    selected={(look.outer ?? NONE) === NONE}
+                    onClick={() => set({ outer: NONE })}
+                  />,
+                )}
+              </Section>
             </>
           )}
 
@@ -449,6 +636,47 @@ export function CreatorPanel({
             <Section title="Accessories · one per spot">
               {shopCards(ITEMS)}
             </Section>
+          )}
+
+          {tab === 'pets' && (
+            <>
+              {look.pet && look.pet !== NONE && (
+                <div className="flex items-center gap-3 rounded-2xl bg-white/5 p-3 ring-1 ring-white/10">
+                  <PixelPet pet={look.pet} size={52} jumpKey={look.pet} />
+                  <label className="flex min-w-0 flex-1 flex-col gap-1 text-[11px] font-black uppercase tracking-[0.14em] text-white/50">
+                    Name your buddy
+                    <input
+                      value={look.petNames?.[look.pet] ?? ''}
+                      placeholder={petName(look)}
+                      maxLength={MAX_PET_NAME}
+                      onChange={(e) => {
+                        const key = look.pet as string;
+                        set({
+                          petNames: {
+                            ...look.petNames,
+                            [key]: e.target.value,
+                          },
+                        });
+                      }}
+                      onBlur={() =>
+                        set({ petNames: sanitizePetNames(look.petNames) })
+                      }
+                      className="rounded-xl bg-black/30 px-3 py-2 text-sm font-extrabold normal-case tracking-normal text-white outline-none ring-1 ring-white/15 focus:ring-2 focus:ring-[#4f8cff]"
+                    />
+                  </label>
+                </div>
+              )}
+              <Section title="Pets · one buddy at a time">
+                {shopCards(
+                  PETS,
+                  <EmptyPieceTile
+                    label="No pet"
+                    selected={(look.pet ?? NONE) === NONE}
+                    onClick={() => set({ pet: NONE })}
+                  />,
+                )}
+              </Section>
+            </>
           )}
         </motion.div>
       </AnimatePresence>

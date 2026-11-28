@@ -3,7 +3,12 @@
 import { mix, shade } from '../color';
 
 export const W = 32;
-export const H = 40;
+/**
+ * 42 rows: the character is drawn in "design rows" (head top = 5, feet ≈ 36)
+ * and then shifted down so the feet of short/regular/tall bodies all land on
+ * the same row, leaving head-room for hats on tall characters.
+ */
+export const H = 42;
 /** The character is symmetric around the line between columns 15 and 16. */
 export const dxOf = (x: number) => (x < 16 ? 15 - x : x - 16);
 
@@ -126,6 +131,51 @@ export class PixelCanvas {
     for (const [x, y, c] of add) this.set(x, y, c, 'outline');
   }
 
+  /** Duplicate row `y` `count` times (rows below move down; bottom drops). */
+  insertRows(y: number, count: number) {
+    for (let n = 0; n < count; n++) {
+      for (let row = H - 1; row > y; row--) {
+        for (let x = 0; x < W; x++) {
+          this.px[row * W + x] = this.px[(row - 1) * W + x];
+          this.tag[row * W + x] = this.tag[(row - 1) * W + x];
+        }
+      }
+    }
+  }
+
+  /** Remove row `y` (rows below move up; an empty row enters at the bottom). */
+  deleteRow(y: number) {
+    for (let row = y; row < H; row++) {
+      for (let x = 0; x < W; x++) {
+        const below = row + 1 < H;
+        this.px[row * W + x] = below ? this.px[(row + 1) * W + x] : null;
+        this.tag[row * W + x] = below ? this.tag[(row + 1) * W + x] : null;
+      }
+    }
+  }
+
+  /** Move the whole picture down by `n` rows. */
+  shiftDown(n: number) {
+    if (n <= 0) return;
+    for (let row = H - 1; row >= 0; row--) {
+      for (let x = 0; x < W; x++) {
+        const src = row - n;
+        this.px[row * W + x] = src >= 0 ? this.px[src * W + x] : null;
+        this.tag[row * W + x] = src >= 0 ? this.tag[src * W + x] : null;
+      }
+    }
+  }
+
+  /** Paint every non-empty pixel of `layer` over this canvas. */
+  over(layer: PixelCanvas) {
+    for (let i = 0; i < layer.px.length; i++) {
+      if (layer.px[i]) {
+        this.px[i] = layer.px[i];
+        this.tag[i] = layer.tag[i];
+      }
+    }
+  }
+
   clone(): PixelCanvas {
     const c = new PixelCanvas();
     for (let i = 0; i < this.px.length; i++) {
@@ -144,18 +194,22 @@ export interface Run {
 }
 
 /** Merge horizontal runs of equal color → far fewer SVG rects. */
-export function toRuns(px: readonly (string | null)[]): Run[] {
+export function toRuns(
+  px: readonly (string | null)[],
+  width = W,
+  height = H,
+): Run[] {
   const runs: Run[] = [];
-  for (let y = 0; y < H; y++) {
+  for (let y = 0; y < height; y++) {
     let x = 0;
-    while (x < W) {
-      const c = px[y * W + x];
+    while (x < width) {
+      const c = px[y * width + x];
       if (!c) {
         x++;
         continue;
       }
       let w = 1;
-      while (x + w < W && px[y * W + x + w] === c) w++;
+      while (x + w < width && px[y * width + x + w] === c) w++;
       runs.push({ x, y, w, c });
       x += w;
     }
@@ -167,7 +221,9 @@ export function toRuns(px: readonly (string | null)[]): Run[] {
 export function diffRuns(
   a: readonly (string | null)[],
   b: readonly (string | null)[],
+  width = W,
+  height = H,
 ): Run[] {
   const only: (string | null)[] = b.map((c, i) => (c && c !== a[i] ? c : null));
-  return toRuns(only);
+  return toRuns(only, width, height);
 }

@@ -4,7 +4,9 @@ import { AnimatePresence, motion } from 'framer-motion';
 import { useState } from 'react';
 import type { ShopItem } from '@/lib/learn/avatar/catalog';
 import type { AvatarLook } from '@/lib/learn/types';
+import type { AvatarCrop } from '@/lib/learn/avatar/render';
 import { PixelAvatar } from './pixel-avatar';
+import { PixelPet } from './pixel-pet';
 import { PixelCoin } from './pixel-coin';
 
 export type ItemState = 'equipped' | 'owned' | 'buyable' | 'locked';
@@ -32,7 +34,7 @@ export function ItemCard({
   onEquip: () => void;
   onRemove?: () => void;
   onPreview?: () => void;
-  crop?: 'full' | 'head';
+  crop?: AvatarCrop;
 }) {
   const [confirm, setConfirm] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -90,12 +92,21 @@ export function ItemCard({
         <span
           className={`relative ${state === 'locked' ? 'opacity-60 grayscale-[0.4]' : ''}`}
         >
-          <PixelAvatar
-            look={preview}
-            size={crop === 'head' ? 70 : 62}
-            crop={crop}
-            animate={false}
-          />
+          {item.kind === 'pet' ? (
+            <PixelPet
+              pet={item.key}
+              size={64}
+              animate={state !== 'locked'}
+              react={false}
+            />
+          ) : (
+            <PixelAvatar
+              look={preview}
+              size={crop === 'full' ? 62 : 70}
+              crop={crop}
+              animate={false}
+            />
+          )}
         </span>
       </button>
       <div className="px-2 pb-1 pt-1.5 text-center">

@@ -5,7 +5,9 @@ import { useState } from 'react';
 import { MedalBadge } from '@/components/learn/rewards/medal-badge';
 import { MEDAL_DRAG_TYPE } from '@/components/learn/rewards/valko-avatar';
 import type { AvatarLook, Medal, RoomStyle } from '@/lib/learn/types';
+import { GRID_H, GRID_W } from '@/lib/learn/avatar/render';
 import { PixelAvatar } from './pixel-avatar';
+import { PixelPet } from './pixel-pet';
 import { RoomBackdrop } from './room-backdrop';
 
 /** Medal pins on the pixel character, in % of the character box. */
@@ -16,6 +18,75 @@ export const CHARACTER_SLOTS = [
   { id: 'head', label: 'Head', x: 84, y: 18 },
   { id: 'belt', label: 'Belt', x: 50, y: 84 },
 ];
+
+export interface StagePet {
+  key: string;
+  name: string;
+  /** When set, the name tag is editable (tap → type → Enter). */
+  onRename?: (name: string) => void;
+}
+
+/** The companion next to the character, with its (editable) name tag. */
+function StagePetView({
+  pet,
+  size,
+  jumpKey,
+}: {
+  pet: StagePet;
+  size: number;
+  jumpKey?: number;
+}) {
+  const [draft, setDraft] = useState<string | null>(null);
+  const petSize = Math.round(size * 0.42);
+  const showName = size >= 100;
+  const commit = () => {
+    const name = draft?.trim();
+    if (name && name !== pet.name) pet.onRename?.(name);
+    setDraft(null);
+  };
+  return (
+    <div
+      className="absolute bottom-0 z-[5] flex flex-col items-center gap-1"
+      style={{ left: -petSize * 0.95 }}
+    >
+      {showName &&
+        (draft === null ? (
+          <button
+            type="button"
+            disabled={!pet.onRename}
+            onClick={() => setDraft(pet.name)}
+            className="max-w-[110px] truncate rounded-full bg-white/85 px-2 py-0.5 text-[10px] font-black text-[#1b2235] shadow backdrop-blur disabled:cursor-default"
+            title={pet.onRename ? 'Rename your pet' : pet.name}
+            aria-label={
+              pet.onRename ? `Pet name: ${pet.name}. Tap to rename.` : pet.name
+            }
+          >
+            {pet.name}
+            {pet.onRename && <span className="ml-1 opacity-50">✏️</span>}
+          </button>
+        ) : (
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              commit();
+            }}
+          >
+            <input
+              autoFocus
+              value={draft}
+              maxLength={16}
+              onChange={(e) => setDraft(e.target.value)}
+              onBlur={commit}
+              onKeyDown={(e) => e.key === 'Escape' && setDraft(null)}
+              aria-label="Pet name"
+              className="w-24 rounded-full bg-white px-2 py-0.5 text-[11px] font-black text-[#1b2235] shadow outline-none ring-2 ring-[#4f8cff]"
+            />
+          </form>
+        ))}
+      <PixelPet pet={pet.key} size={petSize} jumpKey={jumpKey} title={pet.name} />
+    </div>
+  );
+}
 
 export interface MedalSlotsProps {
   equipped: Medal[];
@@ -36,6 +107,7 @@ export function CharacterStage({
   size,
   jumpKey,
   medals,
+  pet,
   onCharacterTap,
   children,
   className,
@@ -45,19 +117,24 @@ export function CharacterStage({
   size: number;
   jumpKey?: number;
   medals?: MedalSlotsProps;
+  pet?: StagePet | null;
   onCharacterTap?: () => void;
   children?: React.ReactNode;
   className?: string;
 }) {
   const [hoverSlot, setHoverSlot] = useState<number | null>(null);
-  const height = Math.round((size * 39) / 32);
+  const height = Math.round((size * GRID_H) / GRID_W);
 
   return (
     <div className={`relative isolate overflow-hidden ${className ?? ''}`}>
       <RoomBackdrop room={room} />
       <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_50%_75%,transparent_40%,rgba(0,0,0,0.25))]" />
       <div className="relative flex h-full items-end justify-center pb-[6%]">
-        <div className="relative" style={{ width: size, height }}>
+        <div
+          className="relative"
+          style={{ width: size, height, marginLeft: pet ? size * 0.3 : 0 }}
+        >
+          {pet && <StagePetView pet={pet} size={size} jumpKey={jumpKey} />}
           {onCharacterTap ? (
             <button
               type="button"

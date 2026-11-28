@@ -138,6 +138,76 @@ test('updateProfile: name, look ownership, room, recents', () => {
   assert.equal(r.displayName, undefined);
 });
 
+test('avatar-v2: buy + equip a pet, one at a time, remove → none', () => {
+  assert.throws(() => equipItem(rich(0), 'pet:axolotl', true), /Buy it first/);
+  assert.throws(() => buyItem(rich(100), 'pet:axolotl'), /more coins/);
+  let r = buyItem(rich(1000), 'pet:axolotl');
+  assert.equal(r.coins, 850);
+  r = equipItem(r, 'pet:axolotl', true);
+  assert.equal(r.avatar.look?.pet, 'axolotl');
+  r = equipItem(buyItem(r, 'pet:crab'), 'pet:crab', true);
+  assert.equal(r.avatar.look?.pet, 'crab'); // replaces, never two
+  // taking off a pet that isn't out changes nothing
+  assert.equal(equipItem(r, 'pet:axolotl', false), r);
+  r = equipItem(r, 'pet:crab', false);
+  assert.equal(r.avatar.look?.pet, 'none');
+  assert.ok(r.ownedItemIds.includes('pet:crab'));
+});
+
+test('avatar-v2: bottoms/shoes/layers ownership, equip and fallbacks', () => {
+  // free starters need no purchase
+  let r = equipItem(rich(0), 'bottom:jeans', true);
+  assert.equal(r.avatar.look?.bottom, 'jeans');
+  assert.throws(() => buyItem(r, 'shoes:sneakers'), /already own/);
+  assert.throws(() => equipItem(r, 'outer:cape', true), /Buy it first/);
+  r = equipItem(buyItem({ ...r, coins: 500 }, 'outer:cape'), 'outer:cape', true);
+  assert.equal(r.avatar.look?.outer, 'cape');
+  r = equipItem(r, 'bottom:jeans', false);
+  assert.equal(r.avatar.look?.bottom, 'auto');
+  r = equipItem(r, 'outer:cape', false);
+  assert.equal(r.avatar.look?.outer, 'none');
+});
+
+test('avatar-v2: updateProfile checks ownership of pieces and pets, keeps names', () => {
+  const base = rich(0);
+  for (const look of [
+    { pet: 'dragon' },
+    { shoes: 'rocket' },
+    { bottom: 'mermaid' },
+    { outer: 'wings' },
+  ])
+    assert.throws(() => updateProfile(base, { look }), /isn't yours/);
+  let r = updateProfile(base, {
+    look: { build: 'muscular', height: 'tall', bottom: 'shorts', shoesColor: '#ABC' },
+  });
+  assert.equal(r.avatar.look?.build, 'muscular');
+  assert.equal(r.avatar.look?.height, 'tall');
+  assert.equal(r.avatar.look?.bottom, 'shorts');
+  assert.equal(r.avatar.look?.shoesColor, '#aabbcc');
+  r = buyItem({ ...r, coins: 999 }, 'pet:cat');
+  r = updateProfile(r, {
+    look: { pet: 'cat', petNames: { cat: '  Mochi  ', dragon: 'nope' } },
+  });
+  assert.equal(r.avatar.look?.pet, 'cat');
+  assert.deepEqual(r.avatar.look?.petNames, { cat: 'Mochi', dragon: 'nope' });
+  // unknown build ids are coerced, not rejected
+  r = updateProfile(r, { look: { build: 'giant' as never } });
+  assert.equal(r.avatar.look?.build, 'regular');
+});
+
+test('avatar-v2: legacy saved looks load with defaults; unowned pet dropped', () => {
+  const r = normalize('u', {
+    ownedItemIds: [],
+    avatar: {
+      base: 'valko',
+      equippedMedalIds: [],
+      look: { ...VALKO_LOOK, build: undefined, pet: 'dragon' },
+    },
+  });
+  assert.equal(r.avatar.look?.build, 'regular');
+  assert.equal(r.avatar.look?.pet, 'none');
+});
+
 test('name is capped at 24 characters', () => {
   assert.equal(cleanName('x'.repeat(40)).length, 24);
 });

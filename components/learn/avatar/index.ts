@@ -1,4 +1,5 @@
 export { PixelAvatar, type PixelAvatarProps } from './pixel-avatar';
+export { PixelPet, type PixelPetProps } from './pixel-pet';
 export {
   lookFromSeed,
   randomLook,

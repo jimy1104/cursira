@@ -246,6 +246,9 @@ export type EyeStyle =
   | 'determined';
 export type HairStyle = string; // ids from lib/learn/avatar/catalog.ts
 export type AvatarItemSlot = 'head' | 'ears' | 'face' | 'clip' | 'neck';
+/** avatar-v2: silhouette of the body under the clothes. */
+export type BodyBuild = 'slim' | 'regular' | 'athletic' | 'muscular' | 'chubby';
+export type BodyHeight = 'short' | 'regular' | 'tall';
 
 /** Everything needed to draw the pixel character. Colors are #rrggbb. */
 export interface AvatarLook {
@@ -261,6 +264,23 @@ export interface AvatarLook {
   outfitColor: string;
   /** Equipped accessory ids, at most one per slot. */
   items: string[];
+  // ---- avatar-v2 (optional so old records/other code keep compiling;
+  // sanitizeLook always fills them in) ----
+  build?: BodyBuild;
+  height?: BodyHeight;
+  /** Separate bottoms; 'auto' = whatever the top/outfit comes with. */
+  bottom?: string;
+  bottomColor?: string;
+  /** Shoes; 'auto' = the outfit's own. */
+  shoes?: string;
+  shoesColor?: string;
+  /** Outerwear layer (jacket, cape…); 'none' = no layer. */
+  outer?: string;
+  outerColor?: string;
+  /** Equipped companion pet key; 'none' = no pet. One at a time. */
+  pet?: string;
+  /** Names the learner gave their pets, by pet key. */
+  petNames?: Record<string, string>;
 }
 
 export type RoomTheme = 'reef' | 'bedroom' | 'space' | 'library';
