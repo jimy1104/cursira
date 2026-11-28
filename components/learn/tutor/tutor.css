@@ -1,0 +1,190 @@
+/* Teach Valko: soft pastel chat that feels like a sticker book, not a chatbot. */
+.tv-chat {
+  position: relative;
+  overflow: hidden;
+  border-radius: 30px;
+  border: 1.5px solid rgba(255, 214, 236, 0.45);
+  background:
+    radial-gradient(120% 70% at 0% 0%, rgba(255, 190, 226, 0.28), transparent 60%),
+    radial-gradient(90% 60% at 100% 10%, rgba(196, 176, 255, 0.26), transparent 60%),
+    radial-gradient(100% 80% at 50% 110%, rgba(127, 231, 245, 0.2), transparent 60%),
+    rgba(30, 18, 60, 0.42);
+  box-shadow: 0 10px 40px rgba(40, 0, 60, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.25);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+}
+.tv-chat::before {
+  /* tiny polka dots */
+  content: '';
+  position: absolute;
+  inset: 0;
+  background-image: radial-gradient(rgba(255, 255, 255, 0.09) 1.5px, transparent 1.6px);
+  background-size: 18px 18px;
+  pointer-events: none;
+}
+.tv-porthole {
+  position: relative;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  overflow: hidden;
+  border-radius: 9999px;
+  background: radial-gradient(circle at 50% 35%, #fff3fa 0%, #ffd6ec 55%, #f5a8d0 100%);
+  box-shadow: 0 0 0 3px #fff, 0 0 0 6px rgba(255, 160, 205, 0.55), 0 8px 20px rgba(120, 20, 80, 0.35);
+}
+.tv-bubble {
+  position: relative;
+  max-width: min(34rem, 86%);
+  padding: 0.7rem 1rem;
+  font-size: 0.95rem;
+  line-height: 1.45;
+  word-wrap: break-word;
+}
+.tv-bubble-valko {
+  background: #fff7fc;
+  color: #4b1f3f;
+  border: 2px solid #ffd0e7;
+  border-radius: 22px 22px 22px 8px;
+  box-shadow: 0 4px 0 #ffc2df, 0 12px 26px rgba(90, 0, 60, 0.22);
+  font-weight: 600;
+}
+.tv-bubble-valko::after {
+  content: '';
+  position: absolute;
+  left: -9px;
+  bottom: 8px;
+  width: 14px;
+  height: 14px;
+  background: #fff7fc;
+  border-left: 2px solid #ffd0e7;
+  border-bottom: 2px solid #ffd0e7;
+  border-radius: 0 0 0 10px;
+  transform: skewX(20deg);
+}
+.tv-bubble-me {
+  margin-left: auto;
+  background: linear-gradient(135deg, #a6f3ff, #6fd0ff);
+  color: #062b44;
+  border-radius: 22px 22px 8px 22px;
+  box-shadow: 0 4px 0 #49a9db, 0 10px 22px rgba(0, 40, 80, 0.25);
+  font-weight: 600;
+}
+.tv-name {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  margin-bottom: 0.15rem;
+  font-size: 0.7rem;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  color: #ff7fb6;
+  text-transform: uppercase;
+}
+.tv-paws {
+  display: inline-flex;
+  gap: 5px;
+  align-items: center;
+}
+.tv-paws i {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: #ff9fcb;
+  box-shadow: 0 2px 0 #f07bb0;
+  animation: tv-hop 1s ease-in-out infinite;
+}
+.tv-paws i:nth-child(2) {
+  animation-delay: 0.15s;
+  background: #c8a6ff;
+  box-shadow: 0 2px 0 #9f7ae8;
+}
+.tv-paws i:nth-child(3) {
+  animation-delay: 0.3s;
+  background: #8fe3ff;
+  box-shadow: 0 2px 0 #5bbbe0;
+}
+@keyframes tv-hop {
+  0%,
+  100% {
+    transform: translateY(0) scale(1);
+  }
+  40% {
+    transform: translateY(-6px) scale(1.1, 0.9);
+  }
+}
+.tv-tile {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 0.25rem;
+  min-height: 6.25rem;
+  padding: 0.55rem 0.45rem;
+  border-radius: 20px;
+  background: #fff9fd;
+  color: #4b1f3f;
+  border: 2px solid #ffd8ea;
+  box-shadow: 0 4px 0 #ffc6e0;
+  text-align: center;
+  font-size: 0.72rem;
+  font-weight: 700;
+  line-height: 1.2;
+  transition: transform 0.12s ease, box-shadow 0.12s ease, opacity 0.2s;
+}
+.tv-tile:active {
+  transform: translateY(3px);
+  box-shadow: 0 1px 0 #ffc6e0;
+}
+.tv-tile[data-used='true'] {
+  opacity: 0.35;
+}
+.tv-tile-emoji {
+  font-size: 1.75rem;
+  line-height: 1.1;
+}
+.tv-tile[data-state='right'] {
+  background: #eafff6;
+  border-color: #7fe0b8;
+  box-shadow: 0 4px 0 #5cc89c;
+}
+.tv-tile[data-state='wrong'] {
+  background: #fff0f2;
+  border-color: #ff9aaa;
+  box-shadow: 0 4px 0 #ef7186;
+}
+.tv-tile[data-state='moved'] {
+  background: #fff8e6;
+  border-color: #ffd27a;
+  box-shadow: 0 4px 0 #f0b545;
+}
+.tv-tray {
+  min-height: 7.5rem;
+  border-radius: 24px;
+  border: 2.5px dashed rgba(255, 200, 228, 0.65);
+  background: rgba(255, 255, 255, 0.06);
+}
+.tv-sticker {
+  border-radius: 22px;
+  background: #fffaf2;
+  color: #3e2a1e;
+  box-shadow: 0 4px 0 #f2d9b8, 0 12px 26px rgba(60, 20, 0, 0.2);
+}
+.tv-notebook {
+  background:
+    linear-gradient(90deg, transparent 2.4rem, rgba(255, 120, 150, 0.45) 2.4rem, rgba(255, 120, 150, 0.45) calc(2.4rem + 2px), transparent calc(2.4rem + 2px)),
+    repeating-linear-gradient(#fffdf6 0 1.9rem, #d9ecff 1.9rem calc(1.9rem + 1px));
+  color: #2f2a3a;
+  border-radius: 24px;
+  box-shadow: 0 5px 0 #e7dcc4, 0 14px 30px rgba(20, 10, 0, 0.28);
+}
+.tv-heart {
+  position: absolute;
+  pointer-events: none;
+  font-size: 1.2rem;
+}
+@media (prefers-reduced-motion: reduce) {
+  .tv-paws i {
+    animation: none;
+  }
+}

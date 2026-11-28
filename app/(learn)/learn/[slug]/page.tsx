@@ -3,7 +3,7 @@ import { LessonPlayer } from '@/components/learn/lesson/lesson-player';
 import { getSampleSkill } from '@/lib/learn/skills';
 
 type Params = Promise<{ slug: string }>;
-type SearchParams = Promise<{ title?: string | string[] }>;
+type SearchParams = Promise<{ title?: string | string[]; step?: string | string[] }>;
 
 function titleFromSlug(slug: string) {
   const known = getSampleSkill(decodeURIComponent(slug));
@@ -31,7 +31,7 @@ export default async function LessonPage({
   searchParams: SearchParams;
 }) {
   const { slug } = await params;
-  const { title } = await searchParams;
+  const { title, step } = await searchParams;
   const titleText = Array.isArray(title) ? title[0] : title;
 
   // Transparent page: the ocean background from the (learn) layout shows through.
@@ -40,6 +40,7 @@ export default async function LessonPage({
       <LessonPlayer
         slug={decodeURIComponent(slug)}
         title={titleText || titleFromSlug(slug)}
+        resumeTeach={step === 'teach'}
       />
     </main>
   );

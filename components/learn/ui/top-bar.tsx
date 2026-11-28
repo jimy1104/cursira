@@ -105,6 +105,7 @@ function WalletChip() {
 
 const LINKS = [
   { href: '/deep-dive', label: 'Skills', icon: '🧭' },
+  { href: '/review', label: 'Cards', icon: '🗂️' },
   { href: '/duel', label: 'Duel', icon: '⚔️' },
   { href: '/profile', label: 'Profile', icon: '🐚' },
 ];

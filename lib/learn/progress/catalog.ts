@@ -69,6 +69,7 @@ export const MILESTONE_MEDALS = {
   firstDuelWin: { id: 'duel:first-win', title: 'Duel Victor', icon: '⚔️' },
   duelStreak3: { id: 'duel:streak-3', title: 'Unstoppable Current', icon: '🦈' },
   firstProject: { id: 'milestone:first-project', title: 'Blueprint Diver', icon: '📐' },
+  taughtValko: { id: 'milestone:taught-valko', title: 'Taught Valko', icon: '🎓' },
 } satisfies Record<string, Medal>;
 
 /** Skills are spent on coupons: credits = completed skills − spent. */

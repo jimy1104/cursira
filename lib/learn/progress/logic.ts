@@ -1,5 +1,7 @@
 // Pure state transitions for learner progress. No I/O – easy to unit test.
 import { sanitizeLook, sanitizeRoom } from '../avatar/catalog';
+import { sanitizeDeck } from '../tutor/leitner';
+import type { ReviewCard, TutorState } from '../tutor/types';
 import type { Attempt, CouponId, Medal, Progress } from '../types';
 import {
   MAX_EQUIPPED,
@@ -22,6 +24,11 @@ export interface ProgressRecord extends Progress {
   rewardedSkills: string[];
   /** Per-day count of rewarded answers per skill (anti-farming cap). */
   answerLog: { day: string; counts: Record<string, number> };
+  // ---- tutor-v1 ----
+  /** "Teach Valko" state per skill (continue later). */
+  tutor: Record<string, TutorState>;
+  /** Leitner flashcards. */
+  reviewDeck: ReviewCard[];
 }
 
 export function emptyProgress(userId: string): ProgressRecord {
@@ -40,6 +47,8 @@ export function emptyProgress(userId: string): ProgressRecord {
     ownedItemIds: [],
     rewardedSkills: [],
     answerLog: { day: '', counts: {} },
+    tutor: {},
+    reviewDeck: [],
   };
 }
 
@@ -65,6 +74,8 @@ export function normalize(
       raw.answerLog && typeof raw.answerLog.day === 'string'
         ? raw.answerLog
         : { day: '', counts: {} },
+    tutor: sanitizeTutor(raw.tutor),
+    reviewDeck: sanitizeDeck(raw.reviewDeck),
     avatar: {
       base: 'valko',
       equippedMedalIds: raw.avatar?.equippedMedalIds ?? [],
@@ -77,6 +88,26 @@ export function normalize(
   return record;
 }
 
+function sanitizeTutor(raw: unknown): Record<string, TutorState> {
+  if (!raw || typeof raw !== 'object') return {};
+  const out: Record<string, TutorState> = {};
+  for (const [slug, v] of Object.entries(raw as Record<string, Partial<TutorState>>).slice(-100)) {
+    if (!v || typeof v !== 'object') continue;
+    out[slug] = {
+      attempts: typeof v.attempts === 'number' ? v.attempts : 0,
+      day: typeof v.day === 'string' ? v.day : '',
+      best: v.best && typeof v.best === 'object' ? v.best : {},
+      lastMastery: typeof v.lastMastery === 'number' ? v.lastMastery : 0,
+      mastered: v.mastered === true,
+      ...(v.masteredAt ? { masteredAt: v.masteredAt } : {}),
+      ...(v.rewarded ? { rewarded: true } : {}),
+      ...(v.stretchDone ? { stretchDone: true } : {}),
+      ...(v.videoId ? { videoId: v.videoId } : {}),
+    };
+  }
+  return out;
+}
+
 export function toPublic(record: ProgressRecord): Progress {
   const {
     lastActiveDay: _l,
@@ -84,6 +115,8 @@ export function toPublic(record: ProgressRecord): Progress {
     duelWinStreak: _s,
     rewardedSkills: _r,
     answerLog: _a,
+    tutor: _t,
+    reviewDeck: _d,
     ...rest
   } = record;
   return rest;

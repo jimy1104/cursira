@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
 import { OceanDevStrip } from '@/components/learn/ocean/ocean-dev-strip';
+import { DueCardsWidget } from '@/components/learn/tutor/review-deck';
 import { DiveLinkButton } from '@/components/learn/ui/dive-button';
 import { Reveal } from '@/components/learn/ui/reveal';
 import { SkillCard } from '@/components/learn/ui/skill-card';
@@ -30,6 +31,7 @@ const FEATURES = [
 export default function DeepDiveHome() {
   return (
     <div className="flex flex-col gap-8 sm:gap-10">
+      <DueCardsWidget />
       <section className="flex flex-col gap-5">
         <Reveal>
           <p className="dd-chip w-fit">🌊 Your learning reef</p>

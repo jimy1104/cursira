@@ -71,6 +71,8 @@ export class DrizzleProgressStore implements ProgressStore {
         ownedItemIds: record.ownedItemIds,
         rewardedSkills: record.rewardedSkills,
         answerLog: record.answerLog,
+        tutor: record.tutor,
+        reviewDeck: record.reviewDeck,
       },
       updatedAt: new Date(),
     };

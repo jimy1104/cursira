@@ -112,6 +112,23 @@ export function rewardComplete(
   );
 }
 
+export const COINS_PER_TEACH = 40;
+export const XP_PER_TEACH = 80;
+
+/** "Taught Valko" (Feynman mastery): once per skill, idempotent via tutor state. */
+export function rewardTaught(
+  record: ProgressRecord,
+  skillSlug: string,
+): { record: ProgressRecord; grant: RewardGrant } {
+  const state = record.tutor[skillSlug];
+  if (!state?.mastered || state.rewarded) return NOTHING(record);
+  const marked: ProgressRecord = {
+    ...record,
+    tutor: { ...record.tutor, [skillSlug]: { ...state, rewarded: true } },
+  };
+  return grant(marked, COINS_PER_TEACH, XP_PER_TEACH);
+}
+
 export function buyItem(
   record: ProgressRecord,
   itemId: string,

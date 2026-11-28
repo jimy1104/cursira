@@ -8,8 +8,11 @@ import {
   type ProfilePatch,
   rewardAnswer,
   rewardComplete,
+  rewardTaught,
   updateProfile,
 } from './economy';
+import { addCards, deckSummary, dueCards, newCard, schedule } from '../tutor/leitner';
+import type { ReviewCard, TutorState } from '../tutor/types';
 import { COUPONS, couponCredits, MILESTONE_MEDALS, type ProgressSnapshot } from './catalog';
 import {
   awardMedals,
@@ -151,5 +154,72 @@ export async function awardProjectMedal(userId: string): Promise<Medal[]> {
   return withUser(userId, async (record) => {
     const { record: next, newMedals } = awardMedals(record, [MILESTONE_MEDALS.firstProject]);
     return { record: next, result: newMedals };
+  });
+}
+
+// ---- tutor-v1 ----
+
+export async function getTutorState(userId: string, skillSlug: string): Promise<TutorState | undefined> {
+  const store = await getProgressStore();
+  return normalize(userId, await store.get(userId)).tutor[skillSlug];
+}
+
+/**
+ * Save "Teach Valko" state. When it turns mastered for the first time, pay
+ * the coins and pin the "Taught Valko" medal (both idempotent).
+ */
+export async function saveTutorState(userId: string, skillSlug: string, update: (prev: TutorState | undefined) => TutorState) {
+  return withUser(userId, async (record) => {
+    const state = update(record.tutor[skillSlug]);
+    let next: ProgressRecord = { ...record, tutor: { ...record.tutor, [skillSlug]: state } };
+    let reward: RewardGrant | undefined;
+    let newMedals: Medal[] = [];
+    if (state.mastered && !state.rewarded) {
+      const r = rewardTaught(next, skillSlug);
+      next = r.record;
+      reward = r.grant;
+      const m = awardMedals(next, [MILESTONE_MEDALS.taughtValko]);
+      next = m.record;
+      newMedals = m.newMedals;
+    }
+    return {
+      record: next,
+      result: { state: next.tutor[skillSlug], reward, newMedals, snapshot: reward ? snapshot(next) : undefined },
+    };
+  });
+}
+
+function deckView(deck: ReviewCard[]) {
+  const now = new Date();
+  return { cards: deck, due: dueCards(deck, now), summary: deckSummary(deck, now) };
+}
+
+export async function getDeck(userId: string) {
+  const store = await getProgressStore();
+  return deckView(normalize(userId, await store.get(userId)).reviewDeck);
+}
+
+export async function addDeckCards(userId: string, cards: { skillSlug: string; front: string; back: string }[]) {
+  return withUser(userId, async (record) => {
+    const { deck, added } = addCards(record.reviewDeck, cards.map((c) => newCard(c)));
+    const next = added ? { ...record, reviewDeck: deck } : record;
+    return { record: next, result: { ...deckView(next.reviewDeck), added } };
+  });
+}
+
+export async function reviewDeckCard(userId: string, cardId: string, correct: boolean) {
+  return withUser(userId, async (record) => {
+    const card = record.reviewDeck.find((c) => c.id === cardId);
+    if (!card) return { record, result: { ...deckView(record.reviewDeck), card: null as ReviewCard | null } };
+    const updated = schedule(card, correct);
+    const next = { ...record, reviewDeck: record.reviewDeck.map((c) => (c.id === cardId ? updated : c)) };
+    return { record: next, result: { ...deckView(next.reviewDeck), card: updated as ReviewCard | null } };
+  });
+}
+
+export async function removeDeckCard(userId: string, cardId: string) {
+  return withUser(userId, async (record) => {
+    const next = { ...record, reviewDeck: record.reviewDeck.filter((c) => c.id !== cardId) };
+    return { record: next, result: deckView(next.reviewDeck) };
   });
 }

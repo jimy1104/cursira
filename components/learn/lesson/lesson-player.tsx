@@ -14,6 +14,8 @@ import { ProjectStep } from './project-step';
 import { sampleLesson } from './sample-lesson';
 import { type StepId, Stepper, stepsFor } from './stepper';
 import { VideoStep } from './video-step';
+import { PomodoroChip } from '@/components/learn/tutor/pomodoro-chip';
+import { TeachStep } from '@/components/learn/tutor/teach-step';
 import { wordBank } from './utils';
 
 function isLesson(value: unknown): value is Lesson {
@@ -44,9 +46,12 @@ type LoadState =
 export function LessonPlayer({
   slug,
   title: titleProp,
+  resumeTeach = false,
 }: {
   slug: string;
   title?: string;
+  /** "Continue later" deep link (?step=teach): open straight on Teach Valko. */
+  resumeTeach?: boolean;
 }) {
   const title = titleProp || titleFromSlug(slug);
   const [load, setLoad] = useState<LoadState>({ status: 'loading' });
@@ -184,6 +189,7 @@ export function LessonPlayer({
           title={title}
           isSample={load.isSample}
           skill={getSampleSkill(slug)}
+          resumeTeach={resumeTeach}
         />
       )}
     </div>
@@ -195,28 +201,34 @@ function LessonFlow({
   title,
   isSample,
   skill,
+  resumeTeach,
 }: {
   lesson: Lesson;
   title: string;
   isSample: boolean;
   skill?: Skill;
+  resumeTeach?: boolean;
 }) {
   const steps = useMemo(() => stepsFor(!!skill?.project), [skill]);
-  const [step, setStep] = useState<StepId>('watch');
-  const [reached, setReached] = useState(0);
+  const [step, setStep] = useState<StepId>(resumeTeach ? 'teach' : 'watch');
+  const [reached, setReached] = useState(() => (resumeTeach ? steps.findIndex((s) => s.id === 'teach') : 0));
   const [results, setResults] = useState<Record<string, boolean>>({});
   const [attempts, setAttempts] = useState<Attempt[]>([]);
   const [replay, setReplay] = useState(0);
+  const [mastered, setMastered] = useState(false);
   const distractors = useMemo(() => wordBank(lesson), [lesson]);
+  const onMastered = useCallback(() => setMastered(true), []);
 
   const goTo = useCallback(
-    (id: StepId) => {
+    (target: StepId) => {
+      // Done stays locked until Valko has been taught (≥ 90% mastery).
+      const id: StepId = target === 'done' && !mastered ? 'teach' : target;
       const idx = steps.findIndex((s) => s.id === id);
       setReached((r) => Math.max(r, idx));
       setStep(id);
       window.scrollTo({ top: 0, behavior: 'smooth' });
     },
-    [steps],
+    [steps, mastered],
   );
 
   const onAnswer = useCallback((q: Question, correct: boolean) => {
@@ -240,7 +252,10 @@ function LessonFlow({
 
   return (
     <>
-      <Stepper steps={steps} current={step} reached={reached} onSelect={setStep} />
+      <div className="flex justify-end">
+        <PomodoroChip />
+      </div>
+      <Stepper steps={steps} current={step} reached={reached} onSelect={setStep} locked={mastered ? [] : ['done']} />
       {isSample && (
         <p className="rounded-full border border-amber-200/30 bg-amber-300/15 px-4 py-1.5 text-center text-xs text-amber-50 backdrop-blur">
           Showing a sample lesson while the live curator is offline.
@@ -268,14 +283,23 @@ function LessonFlow({
               results={results}
               distractors={distractors}
               onAnswer={onAnswer}
-              onContinue={() => goTo(skill?.project ? 'project' : 'listen')}
-              continueLabel={skill?.project ? 'Your turn →' : undefined}
+              onContinue={() => goTo(skill?.project ? 'project' : 'teach')}
+              continueLabel={skill?.project ? 'Your turn →' : 'Teach Valko →'}
             />
           )}
           {step === 'project' && skill?.project && (
             <ProjectStep
               lesson={lesson}
               skill={skill}
+              onContinue={() => goTo('teach')}
+            />
+          )}
+          {step === 'teach' && (
+            <TeachStep
+              lesson={lesson}
+              title={title}
+              skill={skill}
+              onMastered={onMastered}
               onContinue={() => goTo('listen')}
             />
           )}

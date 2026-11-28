@@ -9,6 +9,12 @@ import { quotaBlockedUntil, quotaFetch } from './quota';
 
 export const DEFAULT_MODEL = 'gemini-3.8-flash';
 
+/** Why AI is (not) available right now: the tutor shows "Valko is resting" when blocked. */
+export function llmStatus(): 'ok' | 'off' | 'blocked' {
+  if (process.env.DEEPDIVE_LLM === 'off' || !process.env.GOOGLE_GENERATIVE_AI_API_KEY) return 'off';
+  return quotaBlockedUntil('gemini') ? 'blocked' : 'ok';
+}
+
 function llmEnabled(): boolean {
   return (
     process.env.DEEPDIVE_LLM !== 'off' &&
@@ -23,12 +29,12 @@ function llmEnabled(): boolean {
  * Google Gemini via GOOGLE_GENERATIVE_AI_API_KEY (free tier in Google AI Studio).
  * DEEPDIVE_MODEL picks the Gemini model; DEEPDIVE_LLM=off disables AI.
  */
-export async function getLearnModel(): Promise<LanguageModel | null> {
+export async function getLearnModel(modelId?: string): Promise<LanguageModel | null> {
   if (!llmEnabled()) return null;
   try {
     const { createGoogleGenerativeAI } = await import('@ai-sdk/google');
     const provider = createGoogleGenerativeAI({ fetch: quotaFetch('gemini') });
-    return provider(process.env.DEEPDIVE_MODEL || DEFAULT_MODEL);
+    return provider(modelId || process.env.DEEPDIVE_MODEL || DEFAULT_MODEL);
   } catch (err) {
     console.warn('[cursito] Gemini unavailable:', err);
     return null;

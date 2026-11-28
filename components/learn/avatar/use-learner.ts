@@ -78,6 +78,11 @@ export async function postLearner(
   }
 }
 
+/** Show the coin pop for a reward granted by another endpoint (e.g. the tutor). */
+export function emitReward(g: RewardGrant) {
+  for (const l of rewardListeners) l(g);
+}
+
 export function onReward(fn: (g: RewardGrant) => void) {
   rewardListeners.add(fn);
   return () => {

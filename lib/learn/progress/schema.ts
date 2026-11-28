@@ -10,6 +10,7 @@ import {
   timestamp,
   uuid,
 } from 'drizzle-orm/pg-core';
+import type { ReviewCard, TutorState } from '../tutor/types';
 import type { AvatarLook, CouponId, Medal, RoomStyle } from '../types';
 
 export interface LearnProfileJson {
@@ -22,6 +23,8 @@ export interface LearnProfileJson {
   ownedItemIds?: string[];
   rewardedSkills?: string[];
   answerLog?: { day: string; counts: Record<string, number> };
+  tutor?: Record<string, TutorState>;
+  reviewDeck?: ReviewCard[];
 }
 
 export const learnProgress = pgTable('LearnProgress', {

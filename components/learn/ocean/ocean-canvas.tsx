@@ -640,6 +640,8 @@ export function OceanCanvas({ className }: { className?: string }) {
         }
         // Bubbles grow slightly as they rise (less pressure).
         const r = b.r * (1 + (1 - b.y / H) * 0.35);
+        // Guard: after a big resize (e.g. full-page screenshots) r can go negative.
+        if (!(r > 0)) continue;
         c.beginPath();
         c.ellipse(x, b.y, r * 1.05, r * 0.95, 0, 0, Math.PI * 2);
         c.fillStyle = 'rgba(170,230,255,0.10)';

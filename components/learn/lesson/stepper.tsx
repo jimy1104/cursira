@@ -7,6 +7,7 @@ export const ALL_STEPS = [
   { id: 'watch', label: 'Watch', icon: '▶' },
   { id: 'practice', label: 'Practice', icon: '🎮' },
   { id: 'project', label: 'Your turn', icon: '✍️' },
+  { id: 'teach', label: 'Teach Valko', icon: '🐾' },
   { id: 'listen', label: 'Listen', icon: '🎧' },
   { id: 'done', label: 'Done', icon: '🏅' },
 ] as const;
@@ -26,8 +27,11 @@ export function Stepper({
   reached,
   onSelect,
   steps = STEPS,
+  locked = [],
 }: {
   steps?: readonly StepDef[];
+  /** Steps that stay locked even if reached (Done until mastery). */
+  locked?: readonly StepId[];
   current: StepId;
   /** Furthest step index unlocked so far. */
   reached: number;
@@ -39,12 +43,14 @@ export function Stepper({
       <ol className="flex items-center gap-1 rounded-full border border-white/20 bg-slate-900/40 p-1 backdrop-blur-xl">
         {steps.map((step, i) => {
           const isCurrent = i === currentIdx;
-          const unlocked = i <= reached;
+          const isLocked = locked.includes(step.id);
+          const unlocked = i <= reached && !isLocked;
           return (
             <li key={step.id} className="flex-1">
               <button
                 type="button"
                 disabled={!unlocked}
+                title={isLocked ? 'Teach Valko first (90% mastery)' : undefined}
                 onClick={() => onSelect(step.id)}
                 aria-current={isCurrent ? 'step' : undefined}
                 className={cx(
@@ -64,7 +70,7 @@ export function Stepper({
                   />
                 )}
                 <span className="relative" aria-hidden>
-                  {i < reached && !isCurrent ? '✓' : step.icon}
+                  {isLocked ? '🔒' : i < reached && !isCurrent ? '✓' : step.icon}
                 </span>
                 <span
                   className={cx(

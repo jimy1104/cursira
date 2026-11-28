@@ -214,7 +214,7 @@ export function ProjectStep({
               )}
             </div>
             <PrimaryButton className="self-end" onClick={onContinue}>
-              Listen to the recap →
+              Teach Valko →
             </PrimaryButton>
           </GlassCard>
         </motion.div>
