@@ -361,7 +361,7 @@ export function ArcadeStage({
   );
   if (full && typeof document !== 'undefined') {
     // Escape the glass panel (its backdrop-filter traps position: fixed).
-    return createPortal(body, document.querySelector('.dd-root') ?? document.body);
+    return createPortal(body, document.body);
   }
   return body;
 }
