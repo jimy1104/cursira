@@ -1,29 +1,21 @@
 'use client';
 
 import { motion, useAnimationControls, useReducedMotion } from 'framer-motion';
-import { useEffect, useState } from 'react';
+import { useEffect } from 'react';
 import { onOcean } from '@/lib/learn/ocean-events';
 
 /**
- * Valko — the chibi cat-eared boy — floating near the sea floor with a trail
- * of air bubbles. Cute pose normally; the sad pose for a moment after a
- * wrong answer.
+ * Valko (pixel art) as a scuba diver bobbing near the sea floor.
+ * The goggles, snorkel and air bubbles are drawn in SVG/CSS on top of the
+ * transparent sprite. Coordinates in the SVG use the sprite's native
+ * 170×307 pixel grid so they line up at any size.
  */
 export function ValkoDiver({ className }: { className?: string }) {
   const reduce = useReducedMotion();
   const react = useAnimationControls();
-  const [sad, setSad] = useState(false);
-
-  useEffect(() => {
-    if (!sad) return;
-    const t = window.setTimeout(() => setSad(false), 1800);
-    return () => window.clearTimeout(t);
-  }, [sad]);
 
   useEffect(() => {
     return onOcean((event) => {
-      if (event === 'wrong') setSad(true);
-      if (event === 'correct' || event === 'complete') setSad(false);
       if (reduce) return;
       if (event === 'correct') {
         react.start({
@@ -85,16 +77,113 @@ export function ValkoDiver({ className }: { className?: string }) {
           style={{ transformOrigin: '50% 60%' }}
           className="relative"
         >
+          {/* Sprite: plain img to keep crisp nearest-neighbour pixels. */}
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
-            src={sad ? '/learn/valko-sad.png' : '/learn/valko-cute.png'}
+            src="/learn/valko@3x.png"
             alt=""
-            width={sad ? 600 : 475}
-            height={sad ? 354 : 568}
+            width={170}
+            height={307}
             draggable={false}
-            className="block size-full select-none object-contain object-bottom drop-shadow-[0_6px_10px_rgba(0,20,40,0.45)]"
+            className="dd-pixelated block size-full select-none"
           />
-          {/* Air bubbles rising from Valko */}
+          <svg
+            viewBox="0 0 170 307"
+            className="absolute inset-0 size-full overflow-visible"
+            shapeRendering="crispEdges"
+          >
+            {/* Snorkel tube from the mouth, up behind the right ear */}
+            <path
+              d="M66 202 Q74 212 96 207 Q112 202 114 182 L118 110"
+              fill="none"
+              stroke="#11222f"
+              strokeWidth="8"
+              strokeLinecap="round"
+              shapeRendering="geometricPrecision"
+            />
+            <path
+              d="M66 202 Q74 212 96 207 Q112 202 114 182 L118 110"
+              fill="none"
+              stroke="#ff8a3d"
+              strokeWidth="4.5"
+              strokeLinecap="round"
+              shapeRendering="geometricPrecision"
+            />
+            <rect
+              x="111"
+              y="100"
+              width="14"
+              height="10"
+              rx="2"
+              fill="#ffd166"
+              stroke="#11222f"
+              strokeWidth="2"
+            />
+            {/* Mask strap */}
+            <path
+              d="M30 176 L 44 172 M100 191 L132 196"
+              stroke="#11222f"
+              strokeWidth="6"
+              strokeLinecap="round"
+              shapeRendering="geometricPrecision"
+            />
+            {/* Goggles, tilted to follow the face */}
+            <g transform="rotate(14 72 184)">
+              <rect
+                x="38"
+                y="166"
+                width="68"
+                height="28"
+                rx="9"
+                fill="rgba(120, 225, 245, 0.28)"
+                stroke="#11222f"
+                strokeWidth="4"
+                shapeRendering="geometricPrecision"
+              />
+              <rect
+                x="41"
+                y="169"
+                width="62"
+                height="22"
+                rx="7"
+                fill="none"
+                stroke="#ff8a3d"
+                strokeWidth="2.5"
+                shapeRendering="geometricPrecision"
+              />
+              <line
+                x1="72"
+                y1="167"
+                x2="72"
+                y2="193"
+                stroke="#11222f"
+                strokeWidth="3"
+              />
+              {/* Glare */}
+              <rect
+                x="46"
+                y="172"
+                width="10"
+                height="3"
+                fill="rgba(255,255,255,0.85)"
+              />
+              <rect
+                x="46"
+                y="176"
+                width="4"
+                height="3"
+                fill="rgba(255,255,255,0.6)"
+              />
+              <rect
+                x="78"
+                y="172"
+                width="8"
+                height="3"
+                fill="rgba(255,255,255,0.7)"
+              />
+            </g>
+          </svg>
+          {/* Air bubbles rising from the snorkel */}
           <span className="dd-diver-bubbles">
             {Array.from({ length: 6 }, (_, i) => (
               <i
