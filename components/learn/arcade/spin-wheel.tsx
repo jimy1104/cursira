@@ -171,7 +171,8 @@ function Wheel(props: PlayProps & { onFinish: (s: Summary) => void }) {
             key="panel"
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
+            exit={{ opacity: 0, transition: { duration: 0.12 } }}
+            style={{ pointerEvents: 'auto' }}
             className="absolute inset-0 z-20 flex items-center justify-center bg-slate-950/50 p-3"
           >
             <ChoicePanel round={rounds[landed]} badge={`Slice ${landed + 1} · ×${mults[landed]}`} seconds={20} onResult={onResult} onNext={close} />

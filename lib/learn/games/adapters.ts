@@ -430,7 +430,7 @@ export function toSequenceRound(
 
 /** Letters a player can guess; everything else is revealed for free. */
 export function isGuessable(ch: string): boolean {
-  return /^[A-Z]$/.test(stripAccent(ch).toUpperCase());
+  return /^[A-Z0-9]$/.test(stripAccent(ch).toUpperCase());
 }
 
 export function stripAccent(s: string): string {

@@ -16,6 +16,7 @@ import { HangArt } from './thumbs';
 
 const MAX_MISS = 6;
 const KEYS = 'QWERTYUIOPASDFGHJKLZXCVBNM'.split('');
+const DIGITS = '1234567890'.split('');
 const AIR = [0, 1, 2, 3, 4, 5];
 
 export function Hangman(props: PlayProps) {
@@ -28,7 +29,7 @@ export function Hangman(props: PlayProps) {
       accent="from-sky-300 to-indigo-400"
       bg="bg-gradient-to-b from-[#0b5a86] via-[#073a63] to-[#041a33]"
       help={[
-        { keys: 'A–Z', touch: 'Tap letters', what: 'Guess a letter' },
+        { keys: 'A–Z 0–9', touch: 'Tap keys', what: 'Guess a letter or digit' },
         { keys: '?', touch: '💡', what: 'Hint: reveal one letter (costs points)' },
       ]}
       summary={summary}
@@ -106,11 +107,12 @@ function Board(props: PlayProps & { onFinish: (s: Summary) => void }) {
     }
     if (e.key === '?') return hint();
     const k = letterKey(e.key);
-    if (/^[A-Z]$/.test(k) && !e.metaKey && !e.ctrlKey) guess(k);
+    if (/^[A-Z0-9]$/.test(k) && !e.metaKey && !e.ctrlKey) guess(k);
   });
 
   if (!round) return null;
   const drop = misses / MAX_MISS;
+  const hasDigits = letters.some((c) => /[0-9]/.test(c));
   const tokens = round.answer.split(' ').map((word, wi) => ({
     id: `w${wi}`,
     chars: Array.from(word).map((ch, ci) => ({ id: `w${wi}c${ci}`, ch })),
@@ -188,7 +190,7 @@ function Board(props: PlayProps & { onFinish: (s: Summary) => void }) {
       </div>
       {/* Keyboard */}
       <div className="mx-auto grid w-full max-w-xl grid-cols-[repeat(10,minmax(0,1fr))] gap-1 sm:gap-1.5">
-        {KEYS.map((k) => {
+        {(hasDigits ? [...DIGITS, ...KEYS] : KEYS).map((k) => {
           const used = guessed.includes(k);
           const hit = used && needed.has(k);
           return (
@@ -234,7 +236,7 @@ function CageScene({ drop, lost, solved }: { drop: number; lost: boolean; solved
       {/* boat */}
       <path d="M50 4 h100 l-12 14 h-76z" fill="#ffb347" />
       {/* rope */}
-      <motion.line x1="100" y1="16" x2="100" animate={{ y2: cageY }} stroke="#d9c49a" strokeWidth="2.5" strokeDasharray={drop > 0.6 ? '6 3' : undefined} />
+      <motion.line x1="100" y1="16" x2="100" initial={{ y2: 20 }} animate={{ y2: cageY }} stroke="#d9c49a" strokeWidth="2.5" strokeDasharray={drop > 0.6 ? '6 3' : undefined} />
       {/* cage with diver */}
       <motion.g animate={{ y: cageY, rotate: lost ? 12 : 0 }} transition={{ type: 'spring', stiffness: 80, damping: 10 }}>
         <rect x="72" y="0" width="56" height="62" rx="6" fill="rgba(180,220,255,0.08)" stroke="#c0d0e0" strokeWidth="3" />

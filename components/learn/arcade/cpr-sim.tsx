@@ -59,6 +59,10 @@ class CprGame implements GameHandle {
   pressStart = 0;
   maxDepth = 0;
   lastPress = -1;
+  startDepth = 0;
+  breathStart = 0;
+  releaseAt = 0;
+  releaseDepth = 0;
   recoiled = true;
   comps: Comp[] = [];
   rates: number[] = [];
@@ -171,9 +175,12 @@ class CprGame implements GameHandle {
     if (p.kind === 'breath') {
       const held = input.isDown('fire') || input.pointerDown;
       if (held) {
-        this.breathHold += dt;
+        if (!this.breathStart) this.breathStart = performance.now() / 1000;
+        this.breathHold = performance.now() / 1000 - this.breathStart;
         this.chestRise = Math.min(1, this.breathHold / 1);
       } else if (this.breathHold > 0) {
+        this.breathHold = performance.now() / 1000 - this.breathStart;
+        this.breathStart = 0;
         const ok = this.breathHold >= 0.6 && this.breathHold <= 1.8;
         if (ok) {
           this.breathsGood++;
@@ -207,23 +214,33 @@ class CprGame implements GameHandle {
     if (held && !this.pressing) {
       // New compression starts.
       this.pressing = true;
-      this.pressStart = this.t;
+      // Wall-clock time: the rhythm must be real even if frames drop.
+      const now = performance.now() / 1000;
+      this.pressStart = now;
       this.maxDepth = 0;
       if (this.lastPress >= 0) {
-        const rate = 60 / (this.t - this.lastPress);
+        const rate = 60 / (now - this.lastPress);
         if (rate < 300) this.rates.push(rate);
       }
       this.recoiled = this.depth < 0.6;
-      this.lastPress = this.t;
+      this.lastPress = now;
+      this.startDepth = this.depth;
     }
     if (held) {
-      this.depth = Math.min(MAX_DEPTH, this.depth + PUSH_SPEED * dt);
+      const heldFor = performance.now() / 1000 - this.pressStart;
+      this.depth = Math.min(MAX_DEPTH, this.startDepth + PUSH_SPEED * heldFor);
       this.maxDepth = Math.max(this.maxDepth, this.depth);
     } else {
-      this.depth = Math.max(0, this.depth - RECOIL_SPEED * dt);
+      const since = performance.now() / 1000 - this.releaseAt;
+      this.depth = Math.max(0, this.releaseDepth - RECOIL_SPEED * since);
     }
     if (!held && this.pressing) {
       this.pressing = false;
+      this.releaseAt = performance.now() / 1000;
+      // Count the full hold even if the last frames were dropped.
+      this.depth = Math.min(MAX_DEPTH, this.startDepth + PUSH_SPEED * (this.releaseAt - this.pressStart));
+      this.maxDepth = Math.max(this.maxDepth, this.depth);
+      this.releaseDepth = this.depth;
       const rate = this.rates.length ? this.rates[this.rates.length - 1] : 110;
       const firstOfCycle = p.count === 0;
       const depthOk = this.maxDepth >= 4.8 && this.maxDepth <= 6.6;
@@ -364,7 +381,7 @@ class CprGame implements GameHandle {
     this.drawEcg(ctx, w);
     const narrow = w < 520;
     const px = narrow ? w * 0.5 : w * 0.38;
-    const py = narrow ? h * 0.47 : h * 0.55;
+    const py = narrow ? h * 0.5 : h * 0.6;
     this.drawPatient(ctx, px, py, u);
     if (!narrow || this.phase.kind === 'compress' || this.phase.kind === 'breath') this.drawGauges(ctx, w, h, u);
     this.fx.drawParticles(ctx);
@@ -407,6 +424,55 @@ class CprGame implements GameHandle {
     ctx.fill();
     // Torso (side view) — compresses with depth, rises with breaths.
     const chestH = 46 - comp * 16 + rise * 6;
+    // Rescuer's arms + hands (only while doing compressions).
+    if (this.phase.kind === 'compress' || this.phase.kind === 'scene' || this.phase.kind === 'end') {
+      // Rescuer kneeling beside the patient, arms locked straight.
+      const handY = 34 - chestH - 8;
+      const sh = { x: -40, y: handY - 78 };
+      // Legs (kneeling on the mat, behind the patient).
+      ctx.fillStyle = '#2b6cb0';
+      roundRect(ctx, -118, 6, 64, 22, 11);
+      ctx.fill();
+      ctx.fillStyle = '#1f4f85';
+      roundRect(ctx, -128, 14, 26, 16, 6);
+      ctx.fill();
+      // Torso from hips to shoulders.
+      ctx.strokeStyle = '#38bdf8';
+      ctx.lineCap = 'round';
+      ctx.lineWidth = 30;
+      ctx.beginPath();
+      ctx.moveTo(-74, 6);
+      ctx.lineTo(sh.x - 6, sh.y + 10);
+      ctx.stroke();
+      // Arms: straight from shoulders to the hands on the chest.
+      ctx.strokeStyle = '#7dd3fc';
+      ctx.lineWidth = 11;
+      ctx.beginPath();
+      ctx.moveTo(sh.x, sh.y);
+      ctx.lineTo(-36, handY - 4);
+      ctx.stroke();
+      ctx.fillStyle = '#ffd1a8';
+      roundRect(ctx, -54, handY - 8, 36, 14, 7);
+      ctx.fill();
+      // Head.
+      ctx.fillStyle = '#ffd1a8';
+      ctx.beginPath();
+      ctx.arc(sh.x - 14, sh.y - 20, 17, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#3b2314';
+      ctx.beginPath();
+      ctx.arc(sh.x - 17, sh.y - 26, 16, Math.PI * 0.95, Math.PI * 2.05);
+      ctx.fill();
+      ctx.fillStyle = '#05182e';
+      ctx.beginPath();
+      ctx.arc(sh.x - 4, sh.y - 20, 2.2, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = '#05182e';
+      ctx.lineWidth = 1.8;
+      ctx.beginPath();
+      ctx.arc(sh.x - 6, sh.y - 13, 4, 0.1, Math.PI * 0.8);
+      ctx.stroke();
+    }
     ctx.fillStyle = '#ff8fab';
     roundRect(ctx, -110, 34 - chestH, 160, chestH, 20);
     ctx.fill();
@@ -434,36 +500,15 @@ class CprGame implements GameHandle {
     ctx.lineTo(-6, -2);
     ctx.stroke();
     ctx.restore();
+    if (this.phase.kind === 'compress' || this.phase.kind === 'scene' || this.phase.kind === 'end') {
+      const handY = 34 - chestH - 8;
+      ctx.fillStyle = '#ffd1a8';
+      roundRect(ctx, -54, handY - 8, 36, 14, 7);
+      ctx.fill();
+    }
     // AED pads.
     if (this.pads[0]) this.drawPad(ctx, -70, 30 - chestH);
     if (this.pads[1]) this.drawPad(ctx, 10, 30 - chestH);
-    // Rescuer's arms + hands (only while doing compressions).
-    if (this.phase.kind === 'compress' || this.phase.kind === 'scene' || this.phase.kind === 'end') {
-      const handY = 34 - chestH - 8;
-      ctx.strokeStyle = '#5ad7ff';
-      ctx.lineWidth = 16;
-      ctx.lineCap = 'round';
-      ctx.beginPath();
-      ctx.moveTo(-36, handY);
-      ctx.lineTo(-36, handY - 110);
-      ctx.stroke();
-      ctx.fillStyle = '#ffd1a8';
-      roundRect(ctx, -56, handY - 8, 40, 16, 8);
-      ctx.fill();
-      // Shoulders/head of the rescuer.
-      ctx.fillStyle = '#5ad7ff';
-      roundRect(ctx, -70, handY - 150, 68, 46, 18);
-      ctx.fill();
-      ctx.fillStyle = '#ffd1a8';
-      ctx.beginPath();
-      ctx.arc(-36, handY - 170, 20, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.fillStyle = '#05182e';
-      ctx.beginPath();
-      ctx.arc(-42, handY - 172, 2.5, 0, Math.PI * 2);
-      ctx.arc(-30, handY - 172, 2.5, 0, Math.PI * 2);
-      ctx.fill();
-    }
     // AED box.
     if (this.phase.kind === 'aed' || this.pads.some(Boolean)) {
       ctx.fillStyle = '#ffb347';

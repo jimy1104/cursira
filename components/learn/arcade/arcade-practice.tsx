@@ -333,12 +333,15 @@ function BigOption({
       onClick={onClick}
       whileHover={{ y: -3 }}
       whileTap={{ scale: 0.95 }}
-      className={cx('relative flex items-center gap-2 rounded-2xl border border-white/25 bg-gradient-to-br p-2 text-left shadow-lg', tone)}
+      className={cx(
+        'relative flex flex-col items-start gap-1 rounded-2xl border border-white/25 bg-gradient-to-br p-2.5 text-left shadow-lg sm:flex-row sm:items-center sm:gap-2 sm:p-2',
+        tone,
+      )}
     >
       {badge && (
         <span className="absolute -top-2 right-2 rounded-full bg-amber-300 px-2 py-0.5 text-[10px] font-black uppercase text-slate-900">{badge}</span>
       )}
-      <span className="h-12 w-16 shrink-0">{art}</span>
+      <span className="h-10 w-14 shrink-0 sm:h-12 sm:w-16">{art}</span>
       <span className="min-w-0">
         <span className="block font-extrabold leading-tight">{title}</span>
         <span className="block text-[11px] leading-snug text-white/75">{sub}</span>

@@ -188,7 +188,8 @@ test('word rounds: guessable answers, capped rounds, long answers shortened', ()
   };
   const w = toWordRounds(long, rng)[0].answer;
   assert.ok(w.length <= 28 && w.length >= 2, w);
-  assert.ok(isGuessable('é') && isGuessable('a') && !isGuessable('–') && !isGuessable('5'));
+  assert.ok(isGuessable('é') && isGuessable('a') && isGuessable('5') && !isGuessable('–') && !isGuessable(' '));
+  assert.equal(toWordRounds(QS[0], rng)[0].answer, '100–120', 'numbers are guessable too');
 });
 
 test('true/false: one true + one false statement per question', () => {

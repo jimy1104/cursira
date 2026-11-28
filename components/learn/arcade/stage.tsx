@@ -254,9 +254,10 @@ export function ArcadeStage({
   const body = (
     <div
       className={cx(
-        'relative flex flex-col gap-2 outline-none',
-        full &&
-          'fixed inset-0 z-[200] bg-[#031a33] p-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] text-white',
+        'flex flex-col gap-2 outline-none',
+        full
+          ? 'fixed inset-0 z-[200] bg-[#031a33] p-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] text-white'
+          : 'relative',
       )}
     >
       <div

@@ -72,7 +72,8 @@ export class Input {
   }
 
   isDown(a: Action): boolean {
-    if ((this.held.get(a) ?? 0) > 0) return true;
+    // A tap shorter than one frame still counts as held for that frame.
+    if ((this.held.get(a) ?? 0) > 0 || this.edges.has(a)) return true;
     if (a === 'left') return this.stick.x < -0.35;
     if (a === 'right') return this.stick.x > 0.35;
     if (a === 'up') return this.stick.y < -0.35;
